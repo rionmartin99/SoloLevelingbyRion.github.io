@@ -1,6 +1,6 @@
 <!--
 CHANGELOG:
-1.7.37 - 2026-07-03 09:54:00 - Fix - Show hunter section next to their name in daily absence reports.
+v1.8.0 - 2026-11-23 04:43:00 - New Feature & Fix - EGS Term Performance Viewport: Added TERM RECORD tab (Term 1-3 slot scores, Initial Grade, Transmuted Term Grade, Descriptor, and Final Summary); upgraded STATUS Academic Performance & Exam Simulator to dynamic EGS weights (20/50/30 default) and DEFAULT.XLSX transmutation table.
 v1.7.36 - 2026-05-28 22:30:00 - Fix - Hunter Terminal: Enable desktop scrollability on status container and filter out hunters with 0 XP from seasonal leaderboard on reset.
 v1.7.35 - 2026-04-01 19:28:00 - UI Update - Redefined XP Ranks: Updated thresholds (81-100: SS-Rank, 61-80: S-Rank, 51-60: A-Rank, 31-50: B-Rank, 21-30: C-Rank, 11-20: D-Rank, 5-10: E-Rank) and renamed "National Level" label to "SS-Rank".
 v1.7.30 - 2026-04-01 12:30:00 - New Feature - Cloud Monster Sprites: Integrated Google Drive/Sheets backend for sprite storage; added 'Cloud Sprite Sync' admin tool to eliminate local file dependencies.
@@ -600,6 +600,7 @@ v1.7.29 - 2026-04-01 01:31:00 - Fix - Quest Monster System: switched SPRITE_BASE
                 state: {
                     profileTimeout: null, // Timer for auto-close
                     activeTab: 'stats', // Persist tab state
+                    egsTermTab: null, // Active Term Record sub-tab ('1','2','3','final')
                     systemData: { hunters: {}, settings: {}, quests: [], logs: [], monsterSprites: [], monsterSpriteMap: {} },
                     html5QrCode: null,
                     currentHunterId: null,
@@ -984,8 +985,7 @@ v1.7.29 - 2026-04-01 01:31:00 - Fix - Quest Monster System: switched SPRITE_BASE
                                     css = 'text-red-500 border-l-2 border-red-500 pl-2 bg-red-900/10 font-bold';
                                     const hObj = App.Helpers.findHunter(l[1]);
                                     const hName = hObj ? hObj.Name : l[1];
-                                    const section = hObj ? (hObj.Section || hObj.Guild || '') : '';
-                                    msg = `-5 XP // Hunter: ${hName}${section ? ` (${section})` : ''}`;
+                                    msg = `-5 XP // Hunter: ${hName}`;
                                 }
 
                                 return `<div class="mb-1 ${css} opacity-80 hover:opacity-100 transition-opacity text-xs md:text-sm shrink-0">
@@ -1486,24 +1486,27 @@ v1.7.29 - 2026-04-01 01:31:00 - Fix - Quest Monster System: switched SPRITE_BASE
 
                         // Pre-compute tab-dependent classes
                         const hasCerts = (hunter.Certificates && hunter.Certificates.length > 0);
-                        if (!['stats', 'quests', 'recognitions'].includes(App.state.activeTab) || (App.state.activeTab === 'recognitions' && !hasCerts)) {
+                        if (!['stats', 'quests', 'leaderboard', 'egs', 'recognitions'].includes(App.state.activeTab) || (App.state.activeTab === 'recognitions' && !hasCerts)) {
                             App.state.activeTab = 'stats';
                         }
 
                         const isS = App.state.activeTab === 'stats';
                         const isQ = App.state.activeTab === 'quests';
                         const isL = App.state.activeTab === 'leaderboard';
+                        const isE = App.state.activeTab === 'egs';
                         const isR = App.state.activeTab === 'recognitions';
 
                         const statsClass = isS ? 'flex flex-col md:flex-row gap-4 md:gap-8' : 'hidden';
                         const questsClass = isQ ? 'flex flex-col min-h-0 flex-1' : 'hidden';
                         const leaderboardClass = isL ? 'pb-20 overflow-y-auto min-h-0 flex-1' : 'hidden';
+                        const egsClass = isE ? 'pb-20 overflow-y-auto min-h-0 flex-1' : 'hidden';
                         const recognitionsClass = isR ? 'pb-20 overflow-y-auto min-h-0 flex-1' : 'hidden';
 
                         const statsBtnClass = isS ? 'text-white border-blue-500' : 'text-gray-500 border-transparent hover:text-white';
                         const questsBtnClass = isQ ? 'text-white border-blue-500' : 'text-gray-500 border-transparent hover:text-white';
-                        const leaderboardBtnClass = App.state.activeTab === 'leaderboard' ? 'text-white border-blue-500' : 'text-gray-500 border-transparent hover:text-white';
-                        const recognitionsBtnClass = App.state.activeTab === 'recognitions' ? 'text-white border-blue-500' : 'text-gray-500 border-transparent hover:text-white';
+                        const leaderboardBtnClass = isL ? 'text-white border-blue-500' : 'text-gray-500 border-transparent hover:text-white';
+                        const egsBtnClass = isE ? 'text-white border-blue-500' : 'text-gray-500 border-transparent hover:text-white';
+                        const recognitionsBtnClass = isR ? 'text-white border-blue-500' : 'text-gray-500 border-transparent hover:text-white';
 
                         // Parse Buffs
                         const buffs = (() => { try { return JSON.parse(hunter.Buffs || '[]'); } catch (e) { return []; } })();
@@ -1566,6 +1569,7 @@ v1.7.29 - 2026-04-01 01:31:00 - Fix - Quest Monster System: switched SPRITE_BASE
                         <div class="flex gap-2 md:gap-4 pr-0 md:pr-8 w-full md:w-auto overflow-x-auto pb-1 md:pb-0 items-center">
                             <button onclick="App.Profile.switchTab('stats')" id="btn-stats" class="text-[10px] md:text-sm font-bold ${statsBtnClass} uppercase border-b-2 px-1 py-1 md:px-2 transition-colors whitespace-nowrap">STATUS</button>
                             <button onclick="App.Profile.switchTab('quests')" id="btn-quests" class="text-[10px] md:text-sm font-bold ${questsBtnClass} uppercase border-b-2 px-1 py-1 md:px-2 transition-colors whitespace-nowrap">MISSIONS</button>
+                            <button onclick="App.Profile.switchTab('egs')" id="btn-egs" class="text-[10px] md:text-sm font-bold ${egsBtnClass} uppercase border-b-2 px-1 py-1 md:px-2 transition-colors whitespace-nowrap">TERM RECORD</button>
                             <button onclick="App.Profile.switchTab('leaderboard')" id="btn-leaderboard" class="text-[10px] md:text-sm font-bold ${leaderboardBtnClass} uppercase border-b-2 px-1 py-1 md:px-2 transition-colors whitespace-nowrap">LEADERBOARDS</button>
                             ${hasCerts ? `<button onclick="App.Profile.switchTab('recognitions')" id="btn-recognitions" class="text-[10px] md:text-sm font-bold ${recognitionsBtnClass} uppercase border-b-2 px-1 py-1 md:px-2 transition-colors whitespace-nowrap">RECOGNITIONS</button>` : ''}
                         </div>
@@ -1636,16 +1640,20 @@ v1.7.29 - 2026-04-01 01:31:00 - Fix - Quest Monster System: switched SPRITE_BASE
                             <div class="mt-6 pt-4 border-t border-gray-800">
                                 <div class="text-[10px] text-gray-500 uppercase font-bold mb-3 tracking-widest">📊 Academic Performance</div>
                                 
-                                <!-- 1. Rating (Feature Banner) -->
+                                <!-- 1. Rating + Transmuted Term Grade (Feature Banner) -->
                                 <div class="flex flex-col items-center justify-center mb-3 p-4 bg-gray-900/80 rounded border border-gray-800 text-center relative overflow-hidden group">
                                     <div class="absolute inset-0 bg-blue-500/5 opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                                    <div class="text-[10px] text-gray-500 uppercase font-bold mb-1 tracking-widest z-10">Overall Rating</div>
-                                    <div id="ht-sealed-rating" class="text-3xl font-black z-10 ${(() => {
-                                const rating = App.Helpers.calculateRating(hunter);
-                                if (rating >= 90) return 'text-yellow-400';
-                                if (rating >= 75) return 'text-blue-400';
-                                return 'text-red-500 animate-pulse';
-                            })()}">${App.Helpers.calculateRating(hunter).toFixed(1)}%</div>
+                                    <div class="text-[10px] text-gray-500 uppercase font-bold mb-1 tracking-widest z-10">Initial Rating &amp; Transmuted Grade</div>
+                                    ${(() => {
+                                        const rating = App.Helpers.calculateRating(hunter);
+                                        const tg = App.Helpers.transmuteGrade(Math.round(rating));
+                                        const desc = App.Helpers.getEgsDescriptor(tg);
+                                        const colorCls = rating >= 90 ? 'text-yellow-400' : rating >= 75 ? 'text-blue-400' : 'text-red-500 animate-pulse';
+                                        return `
+                                            <div id="ht-sealed-rating" class="text-3xl font-black z-10 ${colorCls}">${rating.toFixed(1)}%</div>
+                                            ${desc ? `<div class="mt-2 px-2.5 py-0.5 rounded border text-[10px] font-bold uppercase z-10 ${desc.color}">Term Grade: ${tg} · ${desc.label}</div>` : ''}
+                                        `;
+                                    })()}
                                 </div>
 
                                 <!-- 2. Charts (Stacked for Mobile Visibility) -->
@@ -1664,25 +1672,26 @@ v1.7.29 - 2026-04-01 01:31:00 - Fix - Quest Monster System: switched SPRITE_BASE
                                     </div>
                                 </div>
                                 
-                                <!-- 3. Stats Breakdown (3-Column Grid) -->
+                                <!-- 3. Stats Breakdown (3-Column Grid - Dynamic Weights) -->
                                 <div class="grid grid-cols-3 gap-2 mb-3">
                                     ${(() => {
                                 const stats = App.Helpers.getCategoryStats(hunter);
+                                const w = App.Helpers.getEgsWeights();
                                 return `
                                             <div class="bg-gray-900 rounded p-2 text-center border border-gray-800">
                                                 <div class="text-[9px] text-gray-500 uppercase mb-1">📚 Know</div>
                                                 <div class="text-sm font-bold text-blue-400">${stats.knowledge.toFixed(0)}%</div>
-                                                <div class="text-[8px] text-gray-600">20%</div>
+                                                <div class="text-[8px] text-gray-600">${Math.round(w.ww * 100)}%</div>
                                             </div>
                                             <div class="bg-gray-900 rounded p-2 text-center border border-gray-800">
                                                 <div class="text-[9px] text-gray-500 uppercase mb-1">⚔️ Skill</div>
                                                 <div class="text-sm font-bold text-red-400">${stats.skills.toFixed(0)}%</div>
-                                                <div class="text-[8px] text-gray-600">60%</div>
+                                                <div class="text-[8px] text-gray-600">${Math.round(w.pt * 100)}%</div>
                                             </div>
                                             <div class="bg-gray-900 rounded p-2 text-center border border-gray-800">
                                                 <div class="text-[9px] text-gray-500 uppercase mb-1">🏆 Wis</div>
                                                 <div class="text-sm font-bold text-yellow-400">${stats.wisdom.toFixed(0)}%</div>
-                                                <div class="text-[8px] text-gray-600">20%</div>
+                                                <div class="text-[8px] text-gray-600">${Math.round(w.ex * 100)}%</div>
                                             </div>
                                         `;
                             })()}
@@ -1712,6 +1721,9 @@ v1.7.29 - 2026-04-01 01:31:00 - Fix - Quest Monster System: switched SPRITE_BASE
                     <div class="${leaderboardClass}" id="view-leaderboard">
                         <h2 class="text-xl md:text-2xl font-black text-white cinzel mb-4">SEASONAL RANKINGS</h2>
                         ${this.renderSeasonalLeaderboard()}
+                    </div>
+                    <div class="${egsClass}" id="view-egs">
+                        ${this.renderEgsViewport(hunter)}
                     </div>
                     
                     <div class="${recognitionsClass}" id="view-recognitions">
@@ -1838,27 +1850,185 @@ v1.7.29 - 2026-04-01 01:31:00 - Fix - Quest Monster System: switched SPRITE_BASE
                         const stats = document.getElementById('view-stats');
                         const quests = document.getElementById('view-quests');
                         const leaderboard = document.getElementById('view-leaderboard');
+                        const egs = document.getElementById('view-egs');
                         const recognitions = document.getElementById('view-recognitions');
 
                         const btnStats = document.getElementById('btn-stats');
                         const btnQuests = document.getElementById('btn-quests');
                         const btnLeaderboard = document.getElementById('btn-leaderboard');
+                        const btnEgs = document.getElementById('btn-egs');
                         const btnRecognitions = document.getElementById('btn-recognitions');
 
                         if (stats) stats.className = tabName === 'stats' ? 'flex flex-col md:flex-row gap-4 md:gap-8' : 'hidden';
                         if (quests) quests.className = tabName === 'quests' ? 'flex flex-col min-h-0 flex-1' : 'hidden';
                         if (leaderboard) leaderboard.className = tabName === 'leaderboard' ? 'pb-20 overflow-y-auto min-h-0 flex-1' : 'hidden';
+                        if (egs) egs.className = tabName === 'egs' ? 'pb-20 overflow-y-auto min-h-0 flex-1' : 'hidden';
                         if (recognitions) recognitions.className = tabName === 'recognitions' ? 'pb-20 overflow-y-auto min-h-0 flex-1' : 'hidden';
 
                         const makeActive = (btn) => { if (btn) { btn.classList.add('text-white', 'border-blue-500'); btn.classList.remove('text-gray-500', 'border-transparent'); } };
                         const makeInactive = (btn) => { if (btn) { btn.classList.remove('text-white', 'border-blue-500'); btn.classList.add('text-gray-500', 'border-transparent'); } };
 
-                        makeInactive(btnStats); makeInactive(btnQuests); makeInactive(btnLeaderboard); makeInactive(btnRecognitions);
+                        makeInactive(btnStats); makeInactive(btnQuests); makeInactive(btnLeaderboard); makeInactive(btnEgs); makeInactive(btnRecognitions);
                         
                         if (tabName === 'stats') makeActive(btnStats);
                         else if (tabName === 'quests') makeActive(btnQuests);
                         else if (tabName === 'leaderboard') makeActive(btnLeaderboard);
+                        else if (tabName === 'egs') makeActive(btnEgs);
                         else if (tabName === 'recognitions') makeActive(btnRecognitions);
+                    },
+
+                    setEgsTermTab(termTab, hunterId) {
+                        App.state.egsTermTab = termTab;
+                        const viewEl = document.getElementById('view-egs');
+                        const hunter = App.Helpers.findHunter(hunterId);
+                        if (viewEl && hunter) {
+                            viewEl.innerHTML = this.renderEgsViewport(hunter);
+                        }
+                    },
+
+                    renderEgsViewport(hunter) {
+                        const cfg = App.Helpers.getEgsConfig();
+                        const w = cfg.weights;
+                        const section = hunter.Guild || hunter.Section || '';
+                        const secGrade = (cfg.sectionGrades && cfg.sectionGrades[section]) || cfg.gradeLevel || '—';
+                        const activeSub = App.state.egsTermTab || cfg.activeTerm || '1';
+                        const e = App.Helpers.escHtml;
+
+                        const termTabs = [
+                            { id: '1', label: 'TERM 1' },
+                            { id: '2', label: 'TERM 2' },
+                            { id: '3', label: 'TERM 3' },
+                            { id: 'final', label: 'FINAL' }
+                        ];
+
+                        const headerBar = `
+                            <div class="bg-gray-900/80 border border-gray-800 rounded-xl p-3 mb-4">
+                                <div class="flex flex-wrap items-center justify-between gap-2 mb-2 pb-2 border-b border-gray-800">
+                                    <div>
+                                        <div class="text-xs font-black text-white cinzel uppercase tracking-wider">${e(cfg.subject)} · Term Performance</div>
+                                        <div class="text-[10px] text-gray-400">Section: <span class="text-cyan-400 font-bold">${e(section)}</span> · Grade ${e(secGrade)} · S.Y. ${e(cfg.schoolYear)}</div>
+                                    </div>
+                                    <div class="text-[10px] text-gray-500 font-mono">Teacher: ${e(cfg.teacher)}</div>
+                                </div>
+                                <div class="flex gap-1.5 overflow-x-auto">
+                                    ${termTabs.map(t => `
+                                        <button onclick="App.Profile.setEgsTermTab('${t.id}', '${e(hunter.ID)}')" class="px-3 py-1.5 rounded text-[10px] font-bold uppercase tracking-wider border whitespace-nowrap transition-all ${activeSub === t.id ? 'bg-blue-600/20 border-blue-500 text-blue-300' : 'bg-gray-950 border-gray-800 text-gray-400 hover:text-white'}">
+                                            ${t.label}${t.id === cfg.activeTerm ? ' •' : ''}
+                                        </button>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        `;
+
+                        if (activeSub === 'final') {
+                            const f = App.Helpers.computeHunterFinalEgs(hunter, section);
+                            const remBadge = f.remark === 'Passed'
+                                ? `<span class="px-3 py-1 rounded bg-emerald-900/40 border border-emerald-600/50 text-emerald-300 text-xs font-bold uppercase">Passed</span>`
+                                : f.remark === 'Failed'
+                                    ? `<span class="px-3 py-1 rounded bg-red-900/40 border border-red-600/50 text-red-300 text-xs font-bold uppercase">Failed</span>`
+                                    : `<span class="text-gray-500 text-xs">In Progress</span>`;
+                            return `
+                                <div class="space-y-4 animate-fade-in">
+                                    ${headerBar}
+                                    <div class="bg-gray-900/90 border border-gray-800 rounded-xl p-5 text-center space-y-4">
+                                        <div class="text-[10px] text-gray-400 uppercase font-bold tracking-widest">FINAL GRADE SUMMARY</div>
+                                        <div class="grid grid-cols-3 gap-2">
+                                            <div class="bg-gray-950 border border-gray-800 rounded-lg p-3">
+                                                <div class="text-[9px] text-gray-500 uppercase font-bold">Term 1</div>
+                                                <div class="text-xl font-black font-mono text-white mt-1">${f.term1 ?? '—'}</div>
+                                            </div>
+                                            <div class="bg-gray-950 border border-gray-800 rounded-lg p-3">
+                                                <div class="text-[9px] text-gray-500 uppercase font-bold">Term 2</div>
+                                                <div class="text-xl font-black font-mono text-white mt-1">${f.term2 ?? '—'}</div>
+                                            </div>
+                                            <div class="bg-gray-950 border border-gray-800 rounded-lg p-3">
+                                                <div class="text-[9px] text-gray-500 uppercase font-bold">Term 3</div>
+                                                <div class="text-xl font-black font-mono text-white mt-1">${f.term3 ?? '—'}</div>
+                                            </div>
+                                        </div>
+                                        <div class="bg-gray-950 border border-gray-800 rounded-xl p-4 flex flex-col items-center gap-2">
+                                            <div class="text-[10px] text-gray-500 uppercase font-bold">FINAL RATING</div>
+                                            <div class="text-4xl font-black font-mono ${f.finalGrade >= 75 ? 'text-emerald-400' : f.finalGrade !== null ? 'text-red-400' : 'text-gray-500'}">${f.finalGrade !== null ? f.finalGrade.toFixed(2) : '—'}</div>
+                                            <div class="flex flex-wrap justify-center gap-2 mt-1">
+                                                ${f.descriptor ? `<span class="px-3 py-1 rounded border text-xs font-bold ${f.descriptor.color}">${f.descriptor.label}</span>` : ''}
+                                                ${remBadge}
+                                            </div>
+                                            ${f.descriptor ? `<p class="text-[11px] text-gray-400 italic mt-1 max-w-md">${f.descriptor.desc}</p>` : ''}
+                                        </div>
+                                    </div>
+                                </div>
+                            `;
+                        }
+
+                        const slotQuests = App.Helpers.resolveEgsSlotQuests(section, activeSub);
+                        const calc = App.Helpers.computeHunterTermEgs(hunter, section, activeSub, slotQuests);
+                        const wwSlots = App.Helpers.EGS_SLOTS.filter(s => s.group === 'WW');
+                        const ptSlots = App.Helpers.EGS_SLOTS.filter(s => s.group === 'PT');
+                        const exSlots = App.Helpers.EGS_SLOTS.filter(s => s.group === 'EX');
+
+                        const renderSlotCard = (title, accent, slots, totalVal, hpsTotal, psVal, wsVal, weightFrac, isExam = false) => `
+                            <div class="bg-gray-900/90 border border-gray-800 rounded-xl p-4">
+                                <div class="flex justify-between items-center mb-3 pb-2 border-b border-gray-800">
+                                    <div class="text-xs font-black uppercase tracking-wider ${accent}">${title} (${Math.round(weightFrac * 100)}%)</div>
+                                    <div class="text-[11px] font-mono text-gray-300">PS: <span class="font-bold text-white">${psVal !== null ? psVal.toFixed(2) : '—'}</span> · WS: <span class="font-bold ${accent}">${wsVal !== null ? wsVal.toFixed(2) : '—'}</span></div>
+                                </div>
+                                <div class="space-y-1.5">
+                                    ${slots.map(s => {
+                                        const q = slotQuests[s.key]?.quest;
+                                        const sc = calc.slotScores[s.key];
+                                        const hps = q ? Number(q.TotalXP) : null;
+                                        const exWs = isExam ? (s.key === 'ST1' ? calc.wsST1 : s.key === 'ST2' ? calc.wsST2 : calc.wsTE) : null;
+                                        return `
+                                            <div class="flex items-center justify-between bg-gray-950/70 border border-gray-800/80 rounded px-3 py-2 text-xs">
+                                                <div class="min-w-0 pr-2">
+                                                    <span class="font-mono font-bold text-gray-400 mr-2">${s.shortLabel}</span>
+                                                    <span class="${q ? 'text-gray-200' : 'text-gray-600 italic'} truncate">${e(q ? q.Title : 'Not yet assigned')}</span>
+                                                </div>
+                                                <div class="text-right shrink-0 font-mono">
+                                                    <span class="${sc !== null ? 'text-white font-bold' : 'text-gray-600'}">${sc !== null ? sc : '—'}</span>
+                                                    <span class="text-gray-500"> / ${hps !== null ? hps : '—'}</span>
+                                                    ${isExam && exWs !== null ? `<span class="ml-2 text-[10px] text-amber-400">(WS ${exWs.toFixed(2)}/${s.subWeight})</span>` : ''}
+                                                </div>
+                                            </div>
+                                        `;
+                                    }).join('')}
+                                </div>
+                                ${!isExam ? `<div class="mt-2 pt-2 border-t border-gray-800 flex justify-between text-[11px] font-mono text-gray-400"><span>Raw Total</span><span class="text-white font-bold">${totalVal !== null ? totalVal : '—'} / ${hpsTotal !== null ? hpsTotal : '—'}</span></div>` : ''}
+                            </div>
+                        `;
+
+                        const displayIg = calc.initialGrade !== null ? calc.initialGrade : calc.partialInitialGrade;
+                        const displayTg = calc.termGrade !== null ? calc.termGrade : calc.partialTermGrade;
+                        const displayDesc = displayTg !== null ? App.Helpers.getEgsDescriptor(displayTg) : null;
+                        const isPartial = calc.initialGrade === null && calc.partialInitialGrade !== null;
+
+                        return `
+                            <div class="space-y-4 animate-fade-in">
+                                ${headerBar}
+                                <div class="bg-gray-900/90 border border-gray-800 rounded-xl p-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+                                    <div class="text-center sm:text-left">
+                                        <div class="text-[10px] text-gray-400 uppercase font-bold tracking-widest">TERM ${e(activeSub)} STANDING ${isPartial ? '<span class="text-amber-400">(IN PROGRESS)</span>' : ''}</div>
+                                        <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2 mt-1">
+                                            ${displayDesc ? `<span class="px-2.5 py-0.5 rounded border text-xs font-bold ${displayDesc.color}">${displayDesc.label}</span>` : '<span class="text-xs text-gray-500 italic">No graded items yet</span>'}
+                                        </div>
+                                        ${displayDesc ? `<p class="text-[10px] text-gray-400 italic mt-1.5 max-w-md">${displayDesc.desc}</p>` : ''}
+                                    </div>
+                                    <div class="flex gap-4 shrink-0 text-center">
+                                        <div class="bg-gray-950 border border-gray-800 rounded-lg px-4 py-2">
+                                            <div class="text-[9px] text-gray-500 uppercase font-bold">Initial</div>
+                                            <div class="text-2xl font-black font-mono text-white">${displayIg ?? '—'}</div>
+                                        </div>
+                                        <div class="bg-gray-950 border border-gray-800 rounded-lg px-4 py-2">
+                                            <div class="text-[9px] text-gray-500 uppercase font-bold">Term Grade</div>
+                                            <div class="text-2xl font-black font-mono ${displayTg >= 75 ? 'text-emerald-400' : displayTg !== null ? 'text-red-400' : 'text-gray-500'}">${displayTg ?? '—'}</div>
+                                        </div>
+                                    </div>
+                                </div>
+                                ${renderSlotCard('Written / Oral Works (WWs) · Knowledge', 'text-blue-400', wwSlots, calc.wwTotal, calc.wwHpsTotal, calc.wwPS, calc.wwWS, w.ww, false)}
+                                ${renderSlotCard('Product / Performance Tasks (PTs) · Skills', 'text-red-400', ptSlots, calc.ptTotal, calc.ptHpsTotal, calc.ptPS, calc.ptWS, w.pt, false)}
+                                ${renderSlotCard('Examinations (EXs) · Wisdom', 'text-amber-400', exSlots, null, null, calc.exPS, calc.exWS, w.ex, true)}
+                            </div>
+                        `;
                     },
 
                     renderCertificatesHTML(hunter) {
@@ -2456,12 +2626,19 @@ v1.7.29 - 2026-04-01 01:31:00 - Fix - Quest Monster System: switched SPRITE_BASE
                             }
                             return Array.isArray(val) ? val : def;
                         };
+                        const safeParseObj = (val) => {
+                            if (typeof val === 'string') {
+                                try { const p = JSON.parse(val || '{}'); return (p && typeof p === 'object' && !Array.isArray(p)) ? p : {}; } catch (e) { return {}; }
+                            }
+                            return (val && typeof val === 'object' && !Array.isArray(val)) ? val : {};
+                        };
 
                         for (const section in data.hunters) {
                             data.hunters[section].forEach(h => {
                                 h.Guild = section;
                                 h.CompletedQuests = safeParse(h.CompletedQuests, []);
                                 h.CombatHistory = safeParse(h.CombatHistory, []);
+                                h.TermArchive = safeParseObj(h.TermArchive);
 
                                 if (!h.ArchitectComment) h.ArchitectComment = "";
 
@@ -2479,16 +2656,261 @@ v1.7.29 - 2026-04-01 01:31:00 - Fix - Quest Monster System: switched SPRITE_BASE
                         if (data.quests) {
                             data.quests.forEach(q => {
                                 q.Rubrics = safeParse(q.Rubrics, []);
+                                q.Term = String(q.Term || '1');
+                                q.EgsSlot = String(q.EgsSlot || '');
                             });
                         }
+                        if (!data.settings) data.settings = {};
                         if (!data.logs) data.logs = [];
                     },
 
-                    // --- ANALYTICS FUNCTIONS (Hunter Education Initiative) ---
-                    K_WEIGHT: 0.20,
-                    S_WEIGHT: 0.60,
-                    W_WEIGHT: 0.20,
+                    // --- ELECTRONIC GRADE SHEET (EGS) ENGINE (Matches DEFAULT.XLSX) ---
+                    EGS_SLOTS: [
+                        { key: 'WW1', label: '1', shortLabel: 'WW 1', group: 'WW', category: 'KNOWLEDGE' },
+                        { key: 'WW2', label: '2', shortLabel: 'WW 2', group: 'WW', category: 'KNOWLEDGE' },
+                        { key: 'WW3', label: '3', shortLabel: 'WW 3', group: 'WW', category: 'KNOWLEDGE' },
+                        { key: 'WW4', label: '4', shortLabel: 'WW 4', group: 'WW', category: 'KNOWLEDGE' },
+                        { key: 'WW5', label: '5', shortLabel: 'WW 5', group: 'WW', category: 'KNOWLEDGE' },
+                        { key: 'PT1', label: '1', shortLabel: 'PT 1', group: 'PT', category: 'SKILLS' },
+                        { key: 'PT2', label: '2', shortLabel: 'PT 2', group: 'PT', category: 'SKILLS' },
+                        { key: 'PT3', label: '3', shortLabel: 'PT 3', group: 'PT', category: 'SKILLS' },
+                        { key: 'ST1', label: 'ST1', shortLabel: 'ST1', group: 'EX', category: 'WISDOM', subWeight: 30 },
+                        { key: 'ST2', label: 'ST2', shortLabel: 'ST2', group: 'EX', category: 'WISDOM', subWeight: 30 },
+                        { key: 'TE',  label: 'TE',  shortLabel: 'TE',  group: 'EX', category: 'WISDOM', subWeight: 40 }
+                    ],
 
+                    EGS_TRANSMUTATION_TABLE: [
+                        { min: 99.5,  max: 100,   grade: 100 }, { min: 98.32, max: 99.49, grade: 99 },
+                        { min: 97.14, max: 98.31, grade: 98  }, { min: 95.96, max: 97.13, grade: 97 },
+                        { min: 94.78, max: 95.95, grade: 96  }, { min: 93.6,  max: 94.77, grade: 95 },
+                        { min: 92.42, max: 93.59, grade: 94  }, { min: 91.24, max: 92.41, grade: 93 },
+                        { min: 90.06, max: 91.23, grade: 92  }, { min: 88.88, max: 90.05, grade: 91 },
+                        { min: 87.7,  max: 88.87, grade: 90  }, { min: 86.52, max: 87.69, grade: 89 },
+                        { min: 85.34, max: 86.51, grade: 88  }, { min: 84.16, max: 85.33, grade: 87 },
+                        { min: 82.98, max: 84.15, grade: 86  }, { min: 81.8,  max: 82.97, grade: 85 },
+                        { min: 80.62, max: 81.79, grade: 84  }, { min: 79.44, max: 80.61, grade: 83 },
+                        { min: 78.26, max: 79.43, grade: 82  }, { min: 77.08, max: 78.25, grade: 81 },
+                        { min: 75.9,  max: 77.07, grade: 80  }, { min: 74.72, max: 75.89, grade: 79 },
+                        { min: 73.54, max: 74.71, grade: 78  }, { min: 72.36, max: 73.53, grade: 77 },
+                        { min: 71.18, max: 72.35, grade: 76  }, { min: 70,    max: 71.17, grade: 75 },
+                        { min: 65.34, max: 69.99, grade: 74  }, { min: 60.67, max: 65.33, grade: 73 },
+                        { min: 56.01, max: 60.66, grade: 72  }, { min: 51.34, max: 56,    grade: 71 },
+                        { min: 46.67, max: 51.33, grade: 70  }, { min: 42.01, max: 46.66, grade: 69 },
+                        { min: 37.34, max: 42,    grade: 68  }, { min: 32.68, max: 37.33, grade: 67 },
+                        { min: 28.01, max: 32.67, grade: 66  }, { min: 23.35, max: 28,    grade: 65 },
+                        { min: 18.68, max: 23.34, grade: 64  }, { min: 14.01, max: 18.67, grade: 63 },
+                        { min: 9.35,  max: 14,    grade: 62  }, { min: 4.68,  max: 9.34,  grade: 61 },
+                        { min: 0,     max: 4.67,  grade: 60  }
+                    ],
+
+                    EGS_DESCRIPTORS: [
+                        { min: 90, max: 100, label: 'Advancing', color: 'text-yellow-400 bg-yellow-900/30 border-yellow-600/40', desc: 'Consistently demonstrates skills and understanding that meet or exceed standards with independence, flexibility, and depth.' },
+                        { min: 80, max: 89,  label: 'Benchmarking', color: 'text-blue-400 bg-blue-900/30 border-blue-600/40', desc: 'Demonstrates expected grade-level skills and understanding competently and independently.' },
+                        { min: 75, max: 79,  label: 'Connecting', color: 'text-emerald-400 bg-emerald-900/30 border-emerald-600/40', desc: 'Demonstrates sufficient understanding and application of grade-level standards with occasional guidance and support' },
+                        { min: 65, max: 74,  label: 'Developing', color: 'text-amber-400 bg-amber-900/30 border-amber-600/40', desc: 'Demonstrates partial understanding and inconsistent application of skills, requires targeted support and scaffolding' },
+                        { min: 60, max: 64,  label: 'Emerging', color: 'text-red-400 bg-red-900/30 border-red-600/40', desc: 'Does not yet demonstrate foundational skills and understanding; requires intensive support.' }
+                    ],
+
+                    escHtml(str) {
+                        return String(str === undefined || str === null ? '' : str)
+                            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                            .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+                    },
+
+                    egsRound2(n) {
+                        return Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+                    },
+
+                    getEgsConfig() {
+                        const s = App.state.systemData?.settings || {};
+                        let weights = { ww: 0.20, pt: 0.50, ex: 0.30 };
+                        if (s.egs_weights) {
+                            try {
+                                const parsed = typeof s.egs_weights === 'string' ? JSON.parse(s.egs_weights) : s.egs_weights;
+                                if (parsed && !isNaN(Number(parsed.ww)) && !isNaN(Number(parsed.pt)) && !isNaN(Number(parsed.ex))) {
+                                    weights = { ww: Number(parsed.ww), pt: Number(parsed.pt), ex: Number(parsed.ex) };
+                                }
+                            } catch (e) {}
+                        }
+                        let sectionGrades = {};
+                        if (s.egs_section_grades) {
+                            try {
+                                sectionGrades = typeof s.egs_section_grades === 'string' ? JSON.parse(s.egs_section_grades) : (s.egs_section_grades || {});
+                            } catch (e) { sectionGrades = {}; }
+                        }
+                        return {
+                            region: s.egs_region || 'Region XII',
+                            division: s.egs_division || 'Kidapawan',
+                            schoolId: s.egs_school_id || '304661',
+                            schoolName: s.egs_school_name || 'Kidapawan City National High School',
+                            schoolYear: s.egs_school_year || '2026-2027',
+                            schoolHead: s.egs_school_head || 'Jundee S. Villegas',
+                            teacher: s.egs_teacher || 'Philip Marion B. Martin',
+                            subject: s.egs_subject || 'Science',
+                            gradeLevel: s.egs_grade_level || '',
+                            sectionGrades,
+                            weights,
+                            activeTerm: String(s.egs_active_term || '1')
+                        };
+                    },
+
+                    getEgsWeights() {
+                        return this.getEgsConfig().weights;
+                    },
+
+                    transmuteGrade(ig) {
+                        if (ig === null || ig === undefined || isNaN(Number(ig))) return null;
+                        const val = Math.min(100, Math.max(0, Number(ig)));
+                        for (let i = this.EGS_TRANSMUTATION_TABLE.length - 1; i >= 0; i--) {
+                            if (val <= this.EGS_TRANSMUTATION_TABLE[i].max) {
+                                return this.EGS_TRANSMUTATION_TABLE[i].grade;
+                            }
+                        }
+                        return 100;
+                    },
+
+                    getEgsDescriptor(grade) {
+                        if (grade === null || grade === undefined || isNaN(Number(grade))) return null;
+                        const lookup = Math.min(100, Math.max(60, Math.ceil(Number(grade))));
+                        return this.EGS_DESCRIPTORS.find(d => lookup >= d.min && lookup <= d.max) || this.EGS_DESCRIPTORS[this.EGS_DESCRIPTORS.length - 1];
+                    },
+
+                    getHunterQuestsForTerm(hunter, term) {
+                        const cfg = this.getEgsConfig();
+                        const tStr = String(term || cfg.activeTerm || '1');
+                        if (tStr === String(cfg.activeTerm)) {
+                            return hunter.CompletedQuests || [];
+                        }
+                        const arch = hunter.TermArchive || {};
+                        return Array.isArray(arch[tStr]) ? arch[tStr] : [];
+                    },
+
+                    questAppliesToSection(quest, section) {
+                        const assigned = String(quest.AssignedGuild || 'ALL').trim();
+                        if (!assigned || assigned === 'ALL') return true;
+                        return assigned.split(',').map(s => s.trim()).includes(section);
+                    },
+
+                    resolveEgsSlotQuests(section, term) {
+                        const tStr = String(term || '1');
+                        const allQuests = (App.state.systemData?.quests || []).filter(q => this.questAppliesToSection(q, section));
+                        const result = {};
+                        const usedQuestIds = new Set();
+
+                        this.EGS_SLOTS.forEach(slot => {
+                            const canonical = `T${tStr}_${slot.key}`;
+                            const matches = allQuests.filter(q => {
+                                const qSlot = String(q.EgsSlot || '').trim();
+                                const qTerm = String(q.Term || '1');
+                                return (qSlot === canonical) || (qSlot === slot.key && qTerm === tStr);
+                            });
+                            if (matches.length > 0) {
+                                const exactSec = matches.find(q => String(q.AssignedGuild || 'ALL').trim() !== 'ALL') || matches[0];
+                                result[slot.key] = { quest: exactSec, autoMapped: false };
+                                usedQuestIds.add(exactSec.ID);
+                            } else {
+                                result[slot.key] = { quest: null, autoMapped: false };
+                            }
+                        });
+
+                        this.EGS_SLOTS.forEach(slot => {
+                            if (result[slot.key].quest) return;
+                            const candidate = allQuests.find(q =>
+                                !usedQuestIds.has(q.ID) &&
+                                !String(q.EgsSlot || '').trim() &&
+                                String(q.Term || '1') === tStr &&
+                                (q.Category || 'SKILLS') === slot.category
+                            );
+                            if (candidate) {
+                                result[slot.key] = { quest: candidate, autoMapped: true };
+                                usedQuestIds.add(candidate.ID);
+                            }
+                        });
+
+                        return result;
+                    },
+
+                    computeHunterTermEgs(hunter, section, term, slotQuests) {
+                        const weights = this.getEgsWeights();
+                        const completedList = this.getHunterQuestsForTerm(hunter, term);
+                        const completedMap = {};
+                        completedList.forEach(cq => { completedMap[String(cq.quest_id)] = cq; });
+
+                        const slotScores = {};
+                        const slotHps = {};
+                        let wwTotal = 0, wwCount = 0, wwHpsTotal = 0, wwHpsCount = 0;
+                        let ptTotal = 0, ptCount = 0, ptHpsTotal = 0, ptHpsCount = 0;
+                        let wsST1 = null, wsST2 = null, wsTE = null;
+
+                        this.EGS_SLOTS.forEach(slot => {
+                            const mapped = slotQuests[slot.key]?.quest || null;
+                            const hps = mapped ? (Number(mapped.TotalXP) || 0) : 0;
+                            slotHps[slot.key] = hps;
+
+                            let raw = null;
+                            if (mapped && completedMap[String(mapped.ID)]) {
+                                const cq = completedMap[String(mapped.ID)];
+                                raw = Number(cq.raw_score !== undefined ? cq.raw_score : (cq.total_xp !== undefined ? cq.total_xp : cq.xp_awarded));
+                            }
+                            slotScores[slot.key] = (raw !== null && !isNaN(raw)) ? raw : null;
+
+                            if (slot.group === 'WW') {
+                                if (hps > 0) { wwHpsTotal += hps; wwHpsCount++; }
+                                if (slotScores[slot.key] !== null) { wwTotal += slotScores[slot.key]; wwCount++; }
+                            } else if (slot.group === 'PT') {
+                                if (hps > 0) { ptHpsTotal += hps; ptHpsCount++; }
+                                if (slotScores[slot.key] !== null) { ptTotal += slotScores[slot.key]; ptCount++; }
+                            } else if (slot.group === 'EX') {
+                                if (slotScores[slot.key] !== null && hps > 0) {
+                                    const wsVal = this.egsRound2((slotScores[slot.key] / hps) * slot.subWeight);
+                                    if (slot.key === 'ST1') wsST1 = wsVal;
+                                    else if (slot.key === 'ST2') wsST2 = wsVal;
+                                    else if (slot.key === 'TE') wsTE = wsVal;
+                                }
+                            }
+                        });
+
+                        const wwPS = (wwCount > 0 && wwHpsTotal > 0) ? this.egsRound2((wwTotal / wwHpsTotal) * 100) : null;
+                        const wwWS = (wwPS !== null) ? this.egsRound2(wwPS * weights.ww) : null;
+
+                        const ptPS = (ptCount > 0 && ptHpsTotal > 0) ? this.egsRound2((ptTotal / ptHpsTotal) * 100) : null;
+                        const ptWS = (ptPS !== null) ? this.egsRound2(ptPS * weights.pt) : null;
+
+                        const hasEx = (wsST1 !== null || wsST2 !== null || wsTE !== null);
+                        const exPS = hasEx ? this.egsRound2((wsST1 || 0) + (wsST2 || 0) + (wsTE || 0)) : null;
+                        const exWS = (exPS !== null) ? this.egsRound2(exPS * weights.ex) : null;
+
+                        const hasAllThree = (wwWS !== null && ptWS !== null && exWS !== null);
+                        const hasAny = (wwWS !== null || ptWS !== null || exWS !== null);
+                        const initialGrade = hasAllThree ? Math.round(wwWS + ptWS + exWS) : null;
+                        const partialInitialGrade = hasAny ? Math.round((wwWS || 0) + (ptWS || 0) + (exWS || 0)) : null;
+                        const termGrade = initialGrade !== null ? this.transmuteGrade(initialGrade) : null;
+                        const partialTermGrade = partialInitialGrade !== null ? this.transmuteGrade(partialInitialGrade) : null;
+                        const descriptor = termGrade !== null ? this.getEgsDescriptor(termGrade) : null;
+
+                        return {
+                            slotScores, slotHps,
+                            wwHpsTotal: wwHpsCount > 0 ? wwHpsTotal : null,
+                            wwTotal: wwCount > 0 ? wwTotal : null, wwPS, wwWS,
+                            ptHpsTotal: ptHpsCount > 0 ? ptHpsTotal : null,
+                            ptTotal: ptCount > 0 ? ptTotal : null, ptPS, ptWS,
+                            wsST1, wsST2, wsTE, exPS, exWS,
+                            initialGrade, partialInitialGrade, termGrade, partialTermGrade, descriptor
+                        };
+                    },
+
+                    computeHunterFinalEgs(hunter, section) {
+                        const t1 = this.computeHunterTermEgs(hunter, section, '1', this.resolveEgsSlotQuests(section, '1')).termGrade;
+                        const t2 = this.computeHunterTermEgs(hunter, section, '2', this.resolveEgsSlotQuests(section, '2')).termGrade;
+                        const t3 = this.computeHunterTermEgs(hunter, section, '3', this.resolveEgsSlotQuests(section, '3')).termGrade;
+                        const hasAny = (t1 !== null || t2 !== null || t3 !== null);
+                        const finalGrade = hasAny ? this.egsRound2(((t1 || 0) + (t2 || 0) + (t3 || 0)) / 3) : null;
+                        const descriptor = finalGrade !== null ? this.getEgsDescriptor(finalGrade) : null;
+                        const remark = finalGrade !== null ? (finalGrade >= 75 ? 'Passed' : 'Failed') : '';
+                        return { term1: t1, term2: t2, term3: t3, finalGrade, descriptor, remark };
+                    },
+
+                    // --- ANALYTICS FUNCTIONS (Hunter Education Initiative) ---
                     getCategoryStats(hunter) {
                         const completedQuests = hunter.CompletedQuests || [];
                         const allQuests = App.state.systemData?.quests || [];
@@ -2500,7 +2922,7 @@ v1.7.29 - 2026-04-01 01:31:00 - Fix - Quest Monster System: switched SPRITE_BASE
                             if (!quest) return;
 
                             const category = quest.Category || 'SKILLS';
-                            const earnedScore = Number(cq.xp_awarded || cq.total_xp || 0);
+                            const earnedScore = Number(cq.raw_score !== undefined ? cq.raw_score : (cq.total_xp !== undefined ? cq.total_xp : (cq.xp_awarded || 0)));
                             const maxScore = Number(quest.TotalXP || 0);
 
                             if (category === 'KNOWLEDGE') { kTotal += earnedScore; kMax += maxScore; }
@@ -2516,9 +2938,10 @@ v1.7.29 - 2026-04-01 01:31:00 - Fix - Quest Monster System: switched SPRITE_BASE
                     },
 
                     calculateRating(hunter, wisdomOverride = null) {
+                        const w = this.getEgsWeights();
                         const stats = this.getCategoryStats(hunter);
                         const wScore = wisdomOverride !== null ? wisdomOverride : stats.wisdom;
-                        return (stats.knowledge * this.K_WEIGHT) + (stats.skills * this.S_WEIGHT) + (wScore * this.W_WEIGHT);
+                        return (stats.knowledge * w.ww) + (stats.skills * w.pt) + (wScore * w.ex);
                     },
 
                     updateSimulation(value, hunterId) {
@@ -2530,10 +2953,12 @@ v1.7.29 - 2026-04-01 01:31:00 - Fix - Quest Monster System: switched SPRITE_BASE
                         if (!hunter || !simRating) return;
 
                         const projected = this.calculateRating(hunter, Number(value));
-                        simRating.textContent = `Sim: ${projected.toFixed(1)}%`;
+                        const transmuted = this.transmuteGrade(Math.round(projected));
+                        const desc = this.getEgsDescriptor(transmuted);
+                        simRating.textContent = `IG ${projected.toFixed(1)}% -> ${transmuted} (${desc ? desc.label : ''})`;
 
                         simRating.className = "text-[10px] font-bold ml-1 transition-colors duration-300 " +
-                            (projected >= 90 ? 'text-yellow-400' : projected >= 75 ? 'text-blue-400' : 'text-red-500');
+                            (transmuted >= 90 ? 'text-yellow-400' : transmuted >= 75 ? 'text-blue-400' : 'text-red-500');
                     },
 
                     renderCharts(hunter) {
