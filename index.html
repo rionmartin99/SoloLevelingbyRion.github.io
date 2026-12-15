@@ -1,10 +1,10 @@
 <!--
 CHANGELOG:
+v1.8.11 - 2026-12-15 13:03:00 - Fix - Ignore Prior-Term XP Carryover in Term Leaderboard Gating: Prevented un-reset prior-term bonus/combat XP in the XP column from unlocking a new term's leaderboard when unarchived other-term CompletedQuests exist; added final_xp support and legacy Term 1 default resolution.
 v1.8.10 - 2026-12-15 12:56:00 - Fix - Mobile Sticker Visibility & Viewport Alignment: Moved #sticker-stage after main views at z-index 45 with direct fixed corner slots using env(safe-area-inset-bottom), added 100dvh mobile viewport height on body, defined explicit responsive CSS dimensions for .live-sticker, and cache-busted sticker URLs.
 v1.8.9 - 2026-12-15 12:44:00 - New Feature - Native 30-Frame Animated WebP Shadow Stickers: Upgraded all 7 die-cut white-outlined Solo Leveling chibi stickers from static PNGs to 30-frame transparent animated WebP sprites extracted from the user GIFs and toned CSS idle keyframes to gentle drift accents.
 v1.8.8 - 2026-12-15 12:33:00 - Fix - Strict Term Leaderboard Gating: Require at least two distinct guilds with non-admin hunters who have earned positive points (> 0) in the target term before showing Seasonal Vanguard or VS Seasonal Combat Rankings, and enforce visibility on live 15s sync.
 v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers: Added 7 custom die-cut transparent Solo Leveling chibi stickers (Sung Jin-Woo, Igris, Beru, Iron, Tank, Tusk, Kaisel) with smooth live CSS idle animations, tap-to-bounce/cycle interaction, and non-intrusive corner placement.
-v1.8.6 - 2026-12-15 11:54:00 - Fix - Active Term Fallback Alignment: Added parseTermFromQuarter fallback in getEgsConfig so Hunter Terminal derives active term from current_quarter if egs_active_term is unset.
 -->
 <!DOCTYPE html>
 <html lang="en">
@@ -2907,11 +2907,12 @@ v1.8.6 - 2026-12-15 11:54:00 - Fix - Active Term Fallback Alignment: Added parse
                     renderSeasonalLeaderboard() {
                         if (!App.Helpers.shouldShowLeaderboard()) return '';
                         const targetTerm = App.Helpers.getLeaderboardTerm();
+                        const otherTermExists = App.Helpers.hasUnarchivedOtherTermData(targetTerm);
                         const allHunters = Object.values(App.state.systemData.hunters).flat().filter(h => !App.Helpers.isHunterAdmin(h));
                         if (!allHunters || allHunters.length === 0) return '<div class="text-gray-500 text-center italic py-20">Database synchronization required...</div>';
 
                         const hunters = allHunters
-                            .map(h => ({ ...h, _termPts: App.Helpers.getHunterPointsInTerm(h, targetTerm) }))
+                            .map(h => ({ ...h, _termPts: App.Helpers.getHunterPointsInTerm(h, targetTerm, otherTermExists) }))
                             .filter(h => h._termPts > 0);
 
                         const currentHunterId = App.state.currentHunterId;
@@ -3939,14 +3940,14 @@ v1.8.6 - 2026-12-15 11:54:00 - Fix - Active Term Fallback Alignment: Added parse
 
                     getQuestEntryPoints(cq) {
                         if (!cq || typeof cq !== 'object') return 0;
-                        const candidates = [cq.xp_awarded, cq.raw_score, cq.total_xp]
+                        const candidates = [cq.xp_awarded, cq.final_xp, cq.raw_score, cq.total_xp]
                             .map(v => (v === undefined || v === null || v === '' ? NaN : Number(v)))
                             .filter(v => !isNaN(v));
                         if (candidates.length === 0) return 0;
                         return Math.max(0, ...candidates);
                     },
 
-                    resolveQuestEntryTerm(cq, fallbackTerm) {
+                    resolveQuestEntryTerm(cq, fallbackTerm = '1') {
                         if (cq && cq.term !== undefined && cq.term !== null && String(cq.term).trim() !== '') {
                             return String(cq.term).trim();
                         }
@@ -3957,39 +3958,62 @@ v1.8.6 - 2026-12-15 11:54:00 - Fix - Active Term Fallback Alignment: Added parse
                                 return String(questObj.Term).trim();
                             }
                         }
-                        return String(fallbackTerm || this.getEgsConfig().activeTerm || '1');
+                        return String(fallbackTerm || '1');
                     },
 
-                    getHunterPointsInTerm(hunter, term) {
+                    hasUnarchivedOtherTermData(targetTerm) {
+                        const tStr = String(targetTerm || '1');
+                        const huntersByGuild = App.state.systemData?.hunters || {};
+                        for (const list of Object.values(huntersByGuild)) {
+                            if (!Array.isArray(list)) continue;
+                            for (const h of list) {
+                                if (!h || this.isHunterAdmin(h)) continue;
+                                const cqs = Array.isArray(h.CompletedQuests) ? h.CompletedQuests : [];
+                                for (const cq of cqs) {
+                                    if (!cq) continue;
+                                    if (this.getQuestEntryPoints(cq) > 0 && this.resolveQuestEntryTerm(cq, '1') !== tStr) {
+                                        return true;
+                                    }
+                                }
+                            }
+                        }
+                        return false;
+                    },
+
+                    getHunterPointsInTerm(hunter, term, hasOtherTermData = null) {
                         if (!hunter) return 0;
                         const cfg = this.getEgsConfig();
                         const activeTerm = String(cfg.activeTerm || '1');
                         const targetTerm = (term === '1' || term === '2' || term === '3') ? String(term) : activeTerm;
                         const isActiveTerm = targetTerm === activeTerm;
-                        const qList = this.getHunterQuestsForTerm(hunter, targetTerm);
 
-                        let targetTermQuestPts = 0;
-                        let otherTermQuestPts = 0;
-
-                        if (Array.isArray(qList)) {
-                            qList.forEach(cq => {
-                                if (!cq) return;
-                                const pts = this.getQuestEntryPoints(cq);
-                                const resolvedTerm = this.resolveQuestEntryTerm(cq, isActiveTerm ? activeTerm : targetTerm);
-                                if (resolvedTerm === targetTerm) {
-                                    targetTermQuestPts += pts;
-                                } else if (resolvedTerm) {
-                                    otherTermQuestPts += pts;
-                                }
-                            });
+                        let qList = [];
+                        if (isActiveTerm) {
+                            qList = Array.isArray(hunter.CompletedQuests) ? hunter.CompletedQuests : [];
+                        } else {
+                            const arch = hunter.TermArchive || {};
+                            const archived = Array.isArray(arch[targetTerm]) && arch[targetTerm].length > 0 ? arch[targetTerm] : null;
+                            qList = archived || (Array.isArray(hunter.CompletedQuests) ? hunter.CompletedQuests : []);
                         }
 
-                        if (!isActiveTerm) {
+                        let targetTermQuestPts = 0;
+                        qList.forEach(cq => {
+                            if (!cq) return;
+                            const resolvedTerm = this.resolveQuestEntryTerm(cq, '1');
+                            if (resolvedTerm === targetTerm) {
+                                targetTermQuestPts += this.getQuestEntryPoints(cq);
+                            }
+                        });
+
+                        const otherTermExists = hasOtherTermData !== null
+                            ? hasOtherTermData
+                            : this.hasUnarchivedOtherTermData(targetTerm);
+
+                        if (!isActiveTerm || otherTermExists) {
                             return targetTermQuestPts;
                         }
 
-                        const unassignedActiveXp = Math.max(0, Number(hunter.XP || 0) - otherTermQuestPts);
-                        return Math.max(targetTermQuestPts, unassignedActiveXp);
+                        return Math.max(targetTermQuestPts, Math.max(0, Number(hunter.XP || 0)));
                     },
 
                     getLeaderboardTerm() {
@@ -4002,12 +4026,13 @@ v1.8.6 - 2026-12-15 11:54:00 - Fix - Active Term Fallback Alignment: Added parse
                     countScoredGuildsInTerm(term) {
                         const cfg = this.getEgsConfig();
                         const targetTerm = (term === '1' || term === '2' || term === '3') ? String(term) : String(cfg.activeTerm || '1');
+                        const otherTermExists = this.hasUnarchivedOtherTermData(targetTerm);
                         const huntersByGuild = App.state.systemData?.hunters || {};
                         let scoredGuilds = 0;
 
                         for (const [guildName, list] of Object.entries(huntersByGuild)) {
                             if (!String(guildName || '').trim() || !Array.isArray(list)) continue;
-                            const hasScoreInGuild = list.some(h => h && !this.isHunterAdmin(h) && this.getHunterPointsInTerm(h, targetTerm) > 0);
+                            const hasScoreInGuild = list.some(h => h && !this.isHunterAdmin(h) && this.getHunterPointsInTerm(h, targetTerm, otherTermExists) > 0);
                             if (hasScoreInGuild) scoredGuilds++;
                         }
                         return scoredGuilds;
