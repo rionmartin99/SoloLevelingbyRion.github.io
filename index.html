@@ -1,10 +1,10 @@
 <!--
 CHANGELOG:
+v1.8.9 - 2026-12-15 12:44:00 - New Feature - Native 30-Frame Animated WebP Shadow Stickers: Upgraded all 7 die-cut white-outlined Solo Leveling chibi stickers from static PNGs to 30-frame transparent animated WebP sprites extracted from the user GIFs and toned CSS idle keyframes to gentle drift accents.
+v1.8.8 - 2026-12-15 12:33:00 - Fix - Strict Term Leaderboard Gating: Require at least two distinct guilds with non-admin hunters who have earned positive points (> 0) in the target term before showing Seasonal Vanguard or VS Seasonal Combat Rankings, and enforce visibility on live 15s sync.
+v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers: Added 7 custom die-cut transparent Solo Leveling chibi stickers (Sung Jin-Woo, Igris, Beru, Iron, Tank, Tusk, Kaisel) with smooth live CSS idle animations, tap-to-bounce/cycle interaction, and non-intrusive corner placement.
 v1.8.6 - 2026-12-15 11:54:00 - Fix - Active Term Fallback Alignment: Added parseTermFromQuarter fallback in getEgsConfig so Hunter Terminal derives active term from current_quarter if egs_active_term is unset.
 v1.8.5 - 2026-12-15 11:48:00 - Fix - Digital Hunter License PNG Layout & Aspect Ratio: Removed overflow clipping (truncate) on hunter info line so text never cuts in half, and pre-fitted portrait (cover) and watermark (contain) images to exact container aspect ratios on an offscreen canvas before html2canvas export.
-v1.8.4 - 2026-12-15 11:38:00 - Fix - Direct Hunter Image Loading: Eliminated dependency on broken CORS proxies for displaying hunter photos and logos by loading Google Drive images directly with referrerpolicy="no-referrer" and lh3.googleusercontent.com fallback, and routed PNG export image fetches through the backend getImageBase64 endpoint.
-v1.8.3 - 2026-12-15 11:28:00 - New Feature - Conditional Leaderboard & Controlled Term Record: Hide Leaderboards tab until at least two guilds have scores in the current term, restrict Term Record to a single term only, and read the teacher-configured ht_visible_term setting from Cloud Command.
-v1.8.2 - 2026-12-15 10:55:00 - New Feature - Mobile PWA Support & Once-a-Day Install Popup: Added Web App Manifest, Apple/Android PWA meta tags, Service Worker registration, and a mobile-only once-a-day install prompt popup (Android native prompt + iOS Add-to-Home-Screen guide) with no persistent install button.
 -->
 <!DOCTYPE html>
 <html lang="en">
@@ -345,6 +345,63 @@ v1.8.2 - 2026-12-15 10:55:00 - New Feature - Mobile PWA Support & Once-a-Day Ins
             padding-left: 8px;
             background: linear-gradient(90deg, rgba(248, 113, 113, 0.1) 0%, transparent 100%);
         }
+
+        /* Animated Decorative Shadow Stickers */
+        .live-sticker {
+            user-select: none;
+            -webkit-user-drag: none;
+            filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.65)) drop-shadow(0 0 8px rgba(59, 130, 246, 0.25));
+            transition: opacity 0.35s ease, transform 0.25s ease;
+            will-change: transform;
+        }
+
+        .live-sticker:hover {
+            filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.75)) drop-shadow(0 0 14px rgba(56, 189, 248, 0.45));
+        }
+
+        @keyframes stickerWave {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-2px); }
+        }
+        @keyframes stickerFloat {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-3px); }
+        }
+        @keyframes stickerHover {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-3px); }
+        }
+        @keyframes stickerBounce {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-2.5px); }
+        }
+        @keyframes stickerSquish {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-2px); }
+        }
+        @keyframes stickerLevitate {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-3px); }
+        }
+        @keyframes stickerFly {
+            0%, 100% { transform: translateY(0px) translateX(0px); }
+            50% { transform: translateY(-3px) translateX(2px); }
+        }
+        @keyframes stickerPop {
+            0% { transform: scale(1) rotate(0deg); }
+            30% { transform: scale(1.22) translateY(-14px) rotate(-8deg); }
+            60% { transform: scale(0.94) translateY(2px) rotate(6deg); }
+            100% { transform: scale(1) rotate(0deg); }
+        }
+
+        .anim-sticker-wave { animation: stickerWave 3.2s ease-in-out infinite; }
+        .anim-sticker-float { animation: stickerFloat 3.6s ease-in-out infinite; }
+        .anim-sticker-hover { animation: stickerHover 2.6s ease-in-out infinite; }
+        .anim-sticker-bounce { animation: stickerBounce 2.8s ease-in-out infinite; }
+        .anim-sticker-squish { animation: stickerSquish 3.4s ease-in-out infinite; }
+        .anim-sticker-levitate { animation: stickerLevitate 3.8s ease-in-out infinite; }
+        .anim-sticker-fly { animation: stickerFly 3.5s ease-in-out infinite; }
+        .sticker-popping { animation: stickerPop 0.48s cubic-bezier(0.34, 1.56, 0.64, 1) !important; }
     </style>
 </head>
 
@@ -359,6 +416,22 @@ v1.8.2 - 2026-12-15 10:55:00 - New Feature - Mobile PWA Support & Once-a-Day Ins
 
     <!-- Dark overlay to ensure text readability -->
     <div class="absolute inset-0 bg-black/50 z-0"></div>
+
+    <!-- Decorative Live Shadow Stickers (Non-blocking Corners) -->
+    <div id="sticker-stage" class="pointer-events-none fixed inset-0 z-20 overflow-hidden safe-bottom">
+        <div class="absolute bottom-3 left-3 md:bottom-5 md:left-5 flex flex-col items-center">
+            <span id="sticker-tag-left" class="opacity-0 transition-opacity duration-300 text-[9px] font-mono uppercase tracking-widest bg-black/80 text-cyan-300 border border-cyan-500/40 px-2 py-0.5 rounded-full mb-1 pointer-events-none whitespace-nowrap"></span>
+            <img id="sticker-img-left" src="" alt="" title="Tap to switch sticker"
+                onclick="App.Stickers.onTap('left')"
+                class="live-sticker pointer-events-auto cursor-pointer h-16 w-auto sm:h-20 md:h-24 lg:h-28 object-contain opacity-0">
+        </div>
+        <div class="absolute bottom-3 right-3 md:bottom-5 md:right-5 flex flex-col items-center">
+            <span id="sticker-tag-right" class="opacity-0 transition-opacity duration-300 text-[9px] font-mono uppercase tracking-widest bg-black/80 text-cyan-300 border border-cyan-500/40 px-2 py-0.5 rounded-full mb-1 pointer-events-none whitespace-nowrap"></span>
+            <img id="sticker-img-right" src="" alt="" title="Tap to switch sticker"
+                onclick="App.Stickers.onTap('right')"
+                class="live-sticker pointer-events-auto cursor-pointer h-16 w-auto sm:h-20 md:h-24 lg:h-28 object-contain opacity-0">
+        </div>
+    </div>
 
     <!-- Standby / Main Menu -->
     <div id="standby"
@@ -982,6 +1055,9 @@ v1.8.2 - 2026-12-15 10:55:00 - New Feature - Mobile PWA Support & Once-a-Day Ins
 
                     // 5. PWA Service Worker & Once-a-Day Mobile Install Prompt
                     this.PWA.init();
+
+                    // 6. Decorative Animated Shadow Stickers
+                    this.Stickers.init();
                 },
 
                 // --- EVENT BINDING ---
@@ -1095,6 +1171,7 @@ v1.8.2 - 2026-12-15 10:55:00 - New Feature - Mobile PWA Support & Once-a-Day Ins
 
                                 App.UI.updateVisuals();
                                 App.UI.renderNotifications();
+                                if (App.Profile && App.Profile.syncLeaderboardVisibility) App.Profile.syncLeaderboardVisibility();
                                 console.log(`Kiosk: Synced via ${i === 0 ? 'Direct' : 'Proxy ' + i}`);
                                 return; // Success!
                             } catch (e) {
@@ -1314,6 +1391,87 @@ v1.8.2 - 2026-12-15 10:55:00 - New Feature - Mobile PWA Support & Once-a-Day Ins
                         }
                         const overlay = document.getElementById('pwa-install-overlay');
                         if (overlay) overlay.classList.add('hidden');
+                    }
+                },
+
+                // --- ANIMATED DECORATIVE STICKERS ---
+                Stickers: {
+                    LIST: [
+                        { id: 'jinwoo', name: 'Sung Jin-Woo', src: './stickers/jinwoo.webp', anim: 'anim-sticker-wave' },
+                        { id: 'igris',  name: 'Igris',        src: './stickers/igris.webp',  anim: 'anim-sticker-float' },
+                        { id: 'beru',   name: 'Beru',         src: './stickers/beru.webp',   anim: 'anim-sticker-hover' },
+                        { id: 'iron',   name: 'Iron',         src: './stickers/iron.webp',   anim: 'anim-sticker-bounce' },
+                        { id: 'tank',   name: 'Tank',         src: './stickers/tank.webp',   anim: 'anim-sticker-squish' },
+                        { id: 'tusk',   name: 'Tusk',         src: './stickers/tusk.webp',   anim: 'anim-sticker-levitate' },
+                        { id: 'kaisel', name: 'Kaisel',       src: './stickers/kaisel.webp', anim: 'anim-sticker-fly' }
+                    ],
+                    slots: { left: 0, right: 1 },
+                    tagTimers: { left: null, right: null },
+                    rotateTimer: null,
+
+                    init() {
+                        const shadowIdx = 1 + Math.floor(Math.random() * (this.LIST.length - 1));
+                        this.slots.left = 0; // Sung Jin-Woo
+                        this.slots.right = shadowIdx;
+                        this.applySlot('left', false);
+                        this.applySlot('right', false);
+
+                        if (this.rotateTimer) clearInterval(this.rotateTimer);
+                        this.rotateTimer = setInterval(() => {
+                            const stage = document.getElementById('sticker-stage');
+                            if (!stage || stage.classList.contains('hidden')) return;
+                            this.cycleSlot('right', false);
+                        }, 45000);
+                    },
+
+                    applySlot(side, showTag = false) {
+                        const img = document.getElementById(`sticker-img-${side}`);
+                        if (!img) return;
+                        const item = this.LIST[this.slots[side] % this.LIST.length];
+                        img.alt = item.name;
+                        img.className = `live-sticker pointer-events-auto cursor-pointer h-16 w-auto sm:h-20 md:h-24 lg:h-28 object-contain ${item.anim}`;
+                        img.src = item.src;
+                        img.style.opacity = '0.92';
+
+                        if (showTag) {
+                            const tag = document.getElementById(`sticker-tag-${side}`);
+                            if (tag) {
+                                tag.textContent = item.name;
+                                tag.classList.remove('opacity-0');
+                                if (this.tagTimers[side]) clearTimeout(this.tagTimers[side]);
+                                this.tagTimers[side] = setTimeout(() => tag.classList.add('opacity-0'), 1600);
+                            }
+                        }
+                    },
+
+                    cycleSlot(side, showTag = true) {
+                        const otherSide = side === 'left' ? 'right' : 'left';
+                        let nextIdx = (this.slots[side] + 1) % this.LIST.length;
+                        if (nextIdx === this.slots[otherSide]) {
+                            nextIdx = (nextIdx + 1) % this.LIST.length;
+                        }
+                        this.slots[side] = nextIdx;
+                        this.applySlot(side, showTag);
+                    },
+
+                    onTap(side) {
+                        const img = document.getElementById(`sticker-img-${side}`);
+                        if (img) {
+                            img.classList.add('sticker-popping');
+                            setTimeout(() => {
+                                img.classList.remove('sticker-popping');
+                                this.cycleSlot(side, true);
+                            }, 240);
+                        } else {
+                            this.cycleSlot(side, true);
+                        }
+                    },
+
+                    setVisible(show) {
+                        const stage = document.getElementById('sticker-stage');
+                        if (!stage) return;
+                        if (show) stage.classList.remove('hidden');
+                        else stage.classList.add('hidden');
                     }
                 },
 
@@ -1922,6 +2080,7 @@ v1.8.2 - 2026-12-15 10:55:00 - New Feature - Mobile PWA Support & Once-a-Day Ins
                         if (viewName === 'standby') App.els.standby.classList.remove('hidden');
                         if (viewName === 'status') App.els.status.classList.remove('hidden');
                         if (viewName === 'vs') App.els.vsInterface.classList.remove('hidden');
+                        if (App.Stickers) App.Stickers.setVisible(viewName !== 'vs');
                     }
                 },
 
@@ -1931,6 +2090,7 @@ v1.8.2 - 2026-12-15 10:55:00 - New Feature - Mobile PWA Support & Once-a-Day Ins
                         console.log("Starting scanner...", context);
                         App.state.scanContext = context;
                         App.els.scannerOverlay.classList.remove('hidden');
+                        if (App.Stickers) App.Stickers.setVisible(false);
 
                         const title = App.els.scannerTitle;
                         if (context === 'vs_red') {
@@ -1976,6 +2136,7 @@ v1.8.2 - 2026-12-15 10:55:00 - New Feature - Mobile PWA Support & Once-a-Day Ins
                         }
 
                         App.els.scannerOverlay.classList.add('hidden');
+                        if (App.Stickers && !App.state.vs.active) App.Stickers.setVisible(true);
                     },
 
                     onScanSuccess(decodedText) {
@@ -2692,10 +2853,14 @@ v1.8.2 - 2026-12-15 10:55:00 - New Feature - Mobile PWA Support & Once-a-Day Ins
                     },
 
                     renderSeasonalLeaderboard() {
-                        const allHunters = Object.values(App.state.systemData.hunters).flat().filter(h => !h.IsAdmin);
+                        if (!App.Helpers.shouldShowLeaderboard()) return '';
+                        const targetTerm = App.Helpers.getLeaderboardTerm();
+                        const allHunters = Object.values(App.state.systemData.hunters).flat().filter(h => !App.Helpers.isHunterAdmin(h));
                         if (!allHunters || allHunters.length === 0) return '<div class="text-gray-500 text-center italic py-20">Database synchronization required...</div>';
 
-                        const hunters = allHunters.filter(h => (h.XP || 0) > 0);
+                        const hunters = allHunters
+                            .map(h => ({ ...h, _termPts: App.Helpers.getHunterPointsInTerm(h, targetTerm) }))
+                            .filter(h => h._termPts > 0);
 
                         const currentHunterId = App.state.currentHunterId;
 
@@ -2704,8 +2869,8 @@ v1.8.2 - 2026-12-15 10:55:00 - New Feature - Mobile PWA Support & Once-a-Day Ins
                         };
 
                         const getCompositeScore = (h) => {
-                            const rating = App.Helpers.calculateRating(h);
-                            const basePower = (h.XP || 0) + getRankBonus(h.Rank);
+                            const rating = App.Helpers.calculateRating(h, null, targetTerm);
+                            const basePower = (h._termPts || 0) + getRankBonus(h.Rank);
                             return basePower * Math.max(0.1, rating / 100);
                         };
 
@@ -2713,7 +2878,7 @@ v1.8.2 - 2026-12-15 10:55:00 - New Feature - Mobile PWA Support & Once-a-Day Ins
                         const sortedHunters = [...hunters].map(h => ({
                             ...h,
                             _composite: getCompositeScore(h),
-                            _rating: App.Helpers.calculateRating(h)
+                            _rating: App.Helpers.calculateRating(h, null, targetTerm)
                         })).sort((a,b) => b._composite - a._composite).slice(0, 15);
                         
                         const createLeaderboardRow = (h, rank) => {
@@ -2749,7 +2914,7 @@ v1.8.2 - 2026-12-15 10:55:00 - New Feature - Mobile PWA Support & Once-a-Day Ins
                                         <div class="w-2 h-2 bg-blue-500 shadow-[0_0_8px_#3b82f6] rotate-45"></div>
                                         <h3 class="cinzel text-xl font-black text-white tracking-widest">SEASONAL VANGUARD</h3>
                                         <span class="text-[8px] text-blue-500 font-mono ml-auto uppercase tracking-widest">
-                                            XP & KSW PERFORMANCE RANKING
+                                            TERM ${targetTerm} · XP & KSW PERFORMANCE RANKING
                                         </span>
                                     </div>
                                     <div class="grid grid-cols-1 md:grid-cols-1 gap-1">
@@ -2794,6 +2959,27 @@ v1.8.2 - 2026-12-15 10:55:00 - New Feature - Mobile PWA Support & Once-a-Day Ins
                         else if (tabName === 'leaderboard') makeActive(btnLeaderboard);
                         else if (tabName === 'egs') makeActive(btnEgs);
                         else if (tabName === 'recognitions') makeActive(btnRecognitions);
+                    },
+
+                    syncLeaderboardVisibility() {
+                        if (!App.els.status || App.els.status.classList.contains('hidden') || !App.state.currentHunterId) return;
+                        const show = App.Helpers.shouldShowLeaderboard();
+                        const btn = document.getElementById('btn-leaderboard');
+                        const view = document.getElementById('view-leaderboard');
+
+                        if (!show) {
+                            if (btn) btn.remove();
+                            if (view) {
+                                view.innerHTML = '';
+                                view.className = 'hidden';
+                            }
+                            if (App.state.activeTab === 'leaderboard') {
+                                this.switchTab('stats');
+                            }
+                        } else if (!btn) {
+                            const hunter = App.Helpers.findHunter(App.state.currentHunterId);
+                            if (hunter) this.render(hunter);
+                        }
                     },
 
                     setEgsTermTab(termTab, hunterId) {
@@ -3241,11 +3427,17 @@ v1.8.2 - 2026-12-15 10:55:00 - New Feature - Mobile PWA Support & Once-a-Day Ins
                     },
 
                     showLeaderboard(type = 'seasonal') {
+                        const showSeasonalLeaderboard = App.Helpers.shouldShowLeaderboard();
+                        if (!showSeasonalLeaderboard && type === 'seasonal') {
+                            type = 'global';
+                        }
                         const allHunters = [];
                         if (App.state.systemData.hunters) {
                             for (const [guild, list] of Object.entries(App.state.systemData.hunters)) {
+                                if (!Array.isArray(list)) continue;
                                 list.forEach(h => {
-                                    const won = type === 'seasonal' ? (h.SeasonAPWon || 0) : (h.TotalAPWon || 0);
+                                    if (App.Helpers.isHunterAdmin(h)) return;
+                                    const won = type === 'seasonal' ? (Number(h.SeasonAPWon) || 0) : (Number(h.TotalAPWon) || 0);
                                     allHunters.push({ ...h, Guild: guild, _won: won });
                                 });
                             }
@@ -3264,7 +3456,7 @@ v1.8.2 - 2026-12-15 10:55:00 - New Feature - Mobile PWA Support & Once-a-Day Ins
                     
                     <!-- Tabs -->
                     <div class="flex justify-center gap-4 mb-6 shrink-0">
-                        <button onclick="App.VS.showLeaderboard('seasonal')" class="px-6 py-2 rounded-full font-bold cinzel transition-all ${type === 'seasonal' ? 'bg-yellow-600 text-white shadow-[0_0_15px_rgba(202,138,4,0.5)]' : 'bg-gray-900 text-gray-500 border border-gray-800 hover:border-yellow-900'}">SEASONAL</button>
+                        ${showSeasonalLeaderboard ? `<button onclick="App.VS.showLeaderboard('seasonal')" class="px-6 py-2 rounded-full font-bold cinzel transition-all ${type === 'seasonal' ? 'bg-yellow-600 text-white shadow-[0_0_15px_rgba(202,138,4,0.5)]' : 'bg-gray-900 text-gray-500 border border-gray-800 hover:border-yellow-900'}">SEASONAL</button>` : ''}
                         <button onclick="App.VS.showLeaderboard('global')" class="px-6 py-2 rounded-full font-bold cinzel transition-all ${type === 'global' ? 'bg-yellow-600 text-white shadow-[0_0_15px_rgba(202,138,4,0.5)]' : 'bg-gray-900 text-gray-500 border border-gray-800 hover:border-yellow-900'}">GLOBAL</button>
                     </div>
 
@@ -3554,12 +3746,14 @@ v1.8.2 - 2026-12-15 10:55:00 - New Feature - Mobile PWA Support & Once-a-Day Ins
                                 h.TermArchive = safeParseObj(h.TermArchive);
 
                                 if (!h.ArchitectComment) h.ArchitectComment = "";
+                                h.IsAdmin = h.IsAdmin === true || String(h.IsAdmin).toLowerCase() === 'true';
                                 h.Username = String(h.Username || "").trim();
                                 h.AccountRegistered = String(h.AccountRegistered).toLowerCase() === 'true' || h.Username !== "";
 
                                 // Normalize AP/SP
                                 if (h.AP === undefined && h.SP !== undefined) h.AP = h.SP;
                                 if (h.MaxAP === undefined && h.MaxSP !== undefined) h.MaxAP = h.MaxSP;
+                                h.SeasonAPWon = Number(h.SeasonAPWon || 0);
                                 h.TotalAPWon = Number(h.TotalAPWon !== undefined ? h.TotalAPWon : (h.TotalSPWon || 0));
 
                                 // Calculate Level
@@ -3687,32 +3881,88 @@ v1.8.2 - 2026-12-15 10:55:00 - New Feature - Mobile PWA Support & Once-a-Day Ins
                         return String(cfg.activeTerm || '1');
                     },
 
+                    isHunterAdmin(h) {
+                        return Boolean(h && (h.IsAdmin === true || String(h.IsAdmin).toLowerCase() === 'true'));
+                    },
+
+                    getQuestEntryPoints(cq) {
+                        if (!cq || typeof cq !== 'object') return 0;
+                        const candidates = [cq.xp_awarded, cq.raw_score, cq.total_xp]
+                            .map(v => (v === undefined || v === null || v === '' ? NaN : Number(v)))
+                            .filter(v => !isNaN(v));
+                        if (candidates.length === 0) return 0;
+                        return Math.max(0, ...candidates);
+                    },
+
+                    resolveQuestEntryTerm(cq, fallbackTerm) {
+                        if (cq && cq.term !== undefined && cq.term !== null && String(cq.term).trim() !== '') {
+                            return String(cq.term).trim();
+                        }
+                        const qId = cq && cq.quest_id !== undefined ? String(cq.quest_id) : '';
+                        if (qId) {
+                            const questObj = (App.state.systemData?.quests || []).find(q => q && String(q.ID) === qId);
+                            if (questObj && questObj.Term !== undefined && questObj.Term !== null && String(questObj.Term).trim() !== '') {
+                                return String(questObj.Term).trim();
+                            }
+                        }
+                        return String(fallbackTerm || this.getEgsConfig().activeTerm || '1');
+                    },
+
+                    getHunterPointsInTerm(hunter, term) {
+                        if (!hunter) return 0;
+                        const cfg = this.getEgsConfig();
+                        const activeTerm = String(cfg.activeTerm || '1');
+                        const targetTerm = (term === '1' || term === '2' || term === '3') ? String(term) : activeTerm;
+                        const isActiveTerm = targetTerm === activeTerm;
+                        const qList = this.getHunterQuestsForTerm(hunter, targetTerm);
+
+                        let targetTermQuestPts = 0;
+                        let otherTermQuestPts = 0;
+
+                        if (Array.isArray(qList)) {
+                            qList.forEach(cq => {
+                                if (!cq) return;
+                                const pts = this.getQuestEntryPoints(cq);
+                                const resolvedTerm = this.resolveQuestEntryTerm(cq, isActiveTerm ? activeTerm : targetTerm);
+                                if (resolvedTerm === targetTerm) {
+                                    targetTermQuestPts += pts;
+                                } else if (resolvedTerm) {
+                                    otherTermQuestPts += pts;
+                                }
+                            });
+                        }
+
+                        if (!isActiveTerm) {
+                            return targetTermQuestPts;
+                        }
+
+                        const unassignedActiveXp = Math.max(0, Number(hunter.XP || 0) - otherTermQuestPts);
+                        return Math.max(targetTermQuestPts, unassignedActiveXp);
+                    },
+
+                    getLeaderboardTerm() {
+                        const visible = this.getHunterTerminalVisibleTerm();
+                        return (visible === '1' || visible === '2' || visible === '3')
+                            ? visible
+                            : String(this.getEgsConfig().activeTerm || '1');
+                    },
+
                     countScoredGuildsInTerm(term) {
                         const cfg = this.getEgsConfig();
                         const targetTerm = (term === '1' || term === '2' || term === '3') ? String(term) : String(cfg.activeTerm || '1');
-                        const isActiveTerm = targetTerm === String(cfg.activeTerm || '1');
                         const huntersByGuild = App.state.systemData?.hunters || {};
                         let scoredGuilds = 0;
 
-                        for (const list of Object.values(huntersByGuild)) {
-                            if (!Array.isArray(list)) continue;
-                            const hasScoreInGuild = list.some(h => {
-                                if (!h || h.IsAdmin) return false;
-                                if (isActiveTerm && Number(h.XP || 0) > 0) return true;
-                                const qList = this.getHunterQuestsForTerm(h, targetTerm);
-                                return Array.isArray(qList) && qList.some(cq => cq && (!cq.term || String(cq.term) === targetTerm));
-                            });
+                        for (const [guildName, list] of Object.entries(huntersByGuild)) {
+                            if (!String(guildName || '').trim() || !Array.isArray(list)) continue;
+                            const hasScoreInGuild = list.some(h => h && !this.isHunterAdmin(h) && this.getHunterPointsInTerm(h, targetTerm) > 0);
                             if (hasScoreInGuild) scoredGuilds++;
                         }
                         return scoredGuilds;
                     },
 
                     shouldShowLeaderboard() {
-                        const visible = this.getHunterTerminalVisibleTerm();
-                        const termToCheck = (visible === '1' || visible === '2' || visible === '3')
-                            ? visible
-                            : this.getEgsConfig().activeTerm;
-                        return this.countScoredGuildsInTerm(termToCheck) >= 2;
+                        return this.countScoredGuildsInTerm(this.getLeaderboardTerm()) >= 2;
                     },
 
                     transmuteGrade(ig) {
@@ -3868,8 +4118,10 @@ v1.8.2 - 2026-12-15 10:55:00 - New Feature - Mobile PWA Support & Once-a-Day Ins
                     },
 
                     // --- ANALYTICS FUNCTIONS (Hunter Education Initiative) ---
-                    getCategoryStats(hunter) {
-                        const completedQuests = hunter.CompletedQuests || [];
+                    getCategoryStats(hunter, term = null) {
+                        const completedQuests = (term === '1' || term === '2' || term === '3')
+                            ? this.getHunterQuestsForTerm(hunter, term)
+                            : (hunter.CompletedQuests || []);
                         const allQuests = App.state.systemData?.quests || [];
 
                         let kTotal = 0, kMax = 0, sTotal = 0, sMax = 0, wTotal = 0, wMax = 0;
@@ -3894,9 +4146,9 @@ v1.8.2 - 2026-12-15 10:55:00 - New Feature - Mobile PWA Support & Once-a-Day Ins
                         };
                     },
 
-                    calculateRating(hunter, wisdomOverride = null) {
+                    calculateRating(hunter, wisdomOverride = null, term = null) {
                         const w = this.getEgsWeights();
-                        const stats = this.getCategoryStats(hunter);
+                        const stats = this.getCategoryStats(hunter, term);
                         const wScore = wisdomOverride !== null ? wisdomOverride : stats.wisdom;
                         return (stats.knowledge * w.ww) + (stats.skills * w.pt) + (wScore * w.ex);
                     },
