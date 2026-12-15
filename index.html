@@ -1,10 +1,10 @@
 <!--
 CHANGELOG:
+v1.8.2 - 2026-12-15 10:55:00 - New Feature - Mobile PWA Support & Once-a-Day Install Popup: Added Web App Manifest, Apple/Android PWA meta tags, Service Worker registration, and a mobile-only once-a-day install prompt popup (Android native prompt + iOS Add-to-Home-Screen guide) with no persistent install button.
+v1.8.1 - 2026-12-15 10:45:00 - New Feature & Fix - Student Self-Registration, Password Login & Digital QR License: Added pre-approved roster registration and username/password login modal, digital Hunter License QR modal with PNG download, MY LICENSE profile shortcut, and keyboard input guard in bindKeys.
 v1.8.0 - 2026-11-23 04:43:00 - New Feature & Fix - EGS Term Performance Viewport: Added TERM RECORD tab (Term 1-3 slot scores, Initial Grade, Transmuted Term Grade, Descriptor, and Final Summary); upgraded STATUS Academic Performance & Exam Simulator to dynamic EGS weights (20/50/30 default) and DEFAULT.XLSX transmutation table.
 v1.7.36 - 2026-05-28 22:30:00 - Fix - Hunter Terminal: Enable desktop scrollability on status container and filter out hunters with 0 XP from seasonal leaderboard on reset.
 v1.7.35 - 2026-04-01 19:28:00 - UI Update - Redefined XP Ranks: Updated thresholds (81-100: SS-Rank, 61-80: S-Rank, 51-60: A-Rank, 31-50: B-Rank, 21-30: C-Rank, 11-20: D-Rank, 5-10: E-Rank) and renamed "National Level" label to "SS-Rank".
-v1.7.30 - 2026-04-01 12:30:00 - New Feature - Cloud Monster Sprites: Integrated Google Drive/Sheets backend for sprite storage; added 'Cloud Sprite Sync' admin tool to eliminate local file dependencies.
-v1.7.29 - 2026-04-01 01:31:00 - Fix - Quest Monster System: switched SPRITE_BASE from absolute local path to relative path for GitHub compatibility; refreshed all sprite lists to match actual files on disk.
 -->
 <!DOCTYPE html>
 <html lang="en">
@@ -14,6 +14,15 @@ v1.7.29 - 2026-04-01 01:31:00 - Fix - Quest Monster System: switched SPRITE_BASE
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Solo Leveling | Hunter Terminal</title>
+    <!-- PWA Manifest & Mobile Install Meta -->
+    <link rel="manifest" href="./manifest.json">
+    <meta name="theme-color" content="#020617">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Hunter Terminal">
+    <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
     <script>
         const DEFAULT_AVATAR_B64 = "data:image/jpeg;base64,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";
     </script>
@@ -21,6 +30,7 @@ v1.7.29 - 2026-04-01 01:31:00 - Fix - Quest Monster System: switched SPRITE_BASE
     <!-- EXTERNAL LIBRARIES -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.js"></script>
     <!-- Chart.js for Analytics Charts -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <!-- html2canvas for Certificates -->
@@ -373,8 +383,14 @@ v1.7.29 - 2026-04-01 01:31:00 - Fix - Quest Monster System: switched SPRITE_BASE
                 VS Mode
             </button>
         </div>
-        <p class="text-gray-500 text-[10px] md:text-xs font-mono max-w-xs mx-auto md:max-w-none">
-            PRESS [HUNTER INTERFACE] TO LOG-IN TO YOUR ACCOUNT</p>
+        <div class="flex flex-col items-center gap-3 w-full sm:w-auto relative z-50">
+            <button id="btn-hunter-register"
+                class="bg-cyan-950/70 hover:bg-cyan-900/80 text-cyan-300 hover:text-white px-5 py-2 rounded-sm text-xs font-bold backdrop-blur-md border border-cyan-500/50 uppercase tracking-widest hover:shadow-[0_0_15px_rgba(6,182,212,0.4)] transition-all cursor-pointer">
+                New Hunter? Register &amp; Get QR License
+            </button>
+            <p class="text-gray-500 text-[10px] md:text-xs font-mono max-w-xs mx-auto md:max-w-none">
+                PRESS [HUNTER INTERFACE] TO LOG IN WITH USERNAME/PASSWORD OR QR, OR REGISTER IF ADDED BY YOUR TEACHER</p>
+        </div>
 
         <!-- New Notification Area -->
         <div class="w-full max-w-2xl mt-auto pt-8 flex flex-col gap-2">
@@ -479,6 +495,285 @@ v1.7.29 - 2026-04-01 01:31:00 - Fix - Quest Monster System: switched SPRITE_BASE
                     class="border border-gray-600 text-gray-400 hover:text-white py-3 rounded font-bold uppercase text-sm transition-colors">CANCEL</button>
                 <button onclick="App.VS.confirmQuit()"
                     class="bg-red-900/80 hover:bg-red-700 text-white py-3 rounded font-bold uppercase text-sm shadow-lg border border-red-500 transition-colors">ABORT</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- HUNTER AUTH OVERLAY (Login & Pre-Approved Registration) -->
+    <div id="auth-overlay"
+        class="hidden absolute inset-0 z-[65] bg-black/90 backdrop-blur-md flex items-center justify-center p-4">
+        <div
+            class="bg-gray-900 border border-blue-500/50 rounded-2xl w-full max-w-md max-h-[90vh] overflow-y-auto custom-scroll shadow-[0_0_40px_rgba(37,99,235,0.3)] animate-fade-in-up relative">
+            <div class="h-1 w-full bg-gradient-to-r from-blue-600 via-cyan-400 to-emerald-500"></div>
+
+            <button onclick="App.Auth.close()" type="button"
+                class="absolute top-3 right-3 text-gray-400 hover:text-white bg-gray-800/80 hover:bg-red-600/80 rounded-full w-8 h-8 flex items-center justify-center transition-colors z-10">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                </svg>
+            </button>
+
+            <div class="p-6">
+                <div class="text-center mb-5">
+                    <div class="text-[10px] text-cyan-400 font-mono uppercase tracking-[0.3em] mb-1">SYSTEM ACCESS PORTAL</div>
+                    <h2 class="text-2xl font-black text-white cinzel tracking-wider">HUNTER INTERFACE</h2>
+                </div>
+
+                <!-- Mode Tabs -->
+                <div class="grid grid-cols-2 gap-2 bg-black/60 p-1 rounded-lg border border-gray-800 mb-5">
+                    <button id="auth-tab-login" type="button" onclick="App.Auth.switchTab('login')"
+                        class="py-2 rounded-md text-xs font-bold uppercase tracking-widest transition-all bg-blue-600 text-white shadow">
+                        Login
+                    </button>
+                    <button id="auth-tab-register" type="button" onclick="App.Auth.switchTab('register')"
+                        class="py-2 rounded-md text-xs font-bold uppercase tracking-widest transition-all text-gray-400 hover:text-white">
+                        Register
+                    </button>
+                </div>
+
+                <!-- Inline Status / Error Box -->
+                <div id="auth-status-box" class="hidden mb-4 p-3 rounded-lg border text-xs font-mono leading-relaxed"></div>
+
+                <!-- LOGIN FORM -->
+                <form id="auth-login-form" onsubmit="App.Auth.submitLogin(event)" class="space-y-4">
+                    <div>
+                        <label class="block text-[10px] text-gray-400 uppercase font-bold tracking-widest mb-1">Username</label>
+                        <input id="auth-login-username" type="text" autocomplete="username" required
+                            class="w-full bg-black/80 border border-gray-700 focus:border-blue-500 rounded-lg px-3 py-2.5 text-sm text-white outline-none transition-colors"
+                            placeholder="Enter your hunter username">
+                    </div>
+
+                    <div>
+                        <label class="block text-[10px] text-gray-400 uppercase font-bold tracking-widest mb-1">Password</label>
+                        <div class="relative">
+                            <input id="auth-login-password" type="password" autocomplete="current-password" required
+                                class="w-full bg-black/80 border border-gray-700 focus:border-blue-500 rounded-lg px-3 py-2.5 pr-16 text-sm text-white outline-none transition-colors"
+                                placeholder="Enter your password">
+                            <button type="button" onclick="App.Auth.togglePassword('auth-login-password', this)"
+                                class="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-gray-400 hover:text-white font-mono uppercase px-2 py-1">
+                                Show
+                            </button>
+                        </div>
+                    </div>
+
+                    <button id="btn-auth-login-submit" type="submit"
+                        class="w-full bg-emerald-700 hover:bg-emerald-600 text-white font-bold py-3 rounded-lg uppercase tracking-widest text-xs shadow-lg shadow-emerald-950/50 transition-all cursor-pointer">
+                        LOGIN TO TERMINAL
+                    </button>
+
+                    <div class="relative flex py-2 items-center">
+                        <div class="flex-grow border-t border-gray-800"></div>
+                        <span class="flex-shrink mx-3 text-[10px] text-gray-500 font-mono uppercase">OR</span>
+                        <div class="flex-grow border-t border-gray-800"></div>
+                    </div>
+
+                    <button type="button" onclick="App.Auth.switchToQrLogin()"
+                        class="w-full bg-gray-800/80 hover:bg-gray-700 border border-blue-500/40 text-blue-300 hover:text-white font-bold py-2.5 rounded-lg uppercase tracking-widest text-xs transition-all flex items-center justify-center gap-2 cursor-pointer">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"></path>
+                        </svg>
+                        SCAN QR CODE INSTEAD
+                    </button>
+
+                    <p class="text-[10px] text-gray-500 text-center font-mono pt-1">
+                        Forgot your password? Ask your teacher to reset your account.
+                    </p>
+                </form>
+
+                <!-- REGISTER FORM -->
+                <form id="auth-register-form" onsubmit="App.Auth.submitRegister(event)" class="hidden space-y-3.5">
+                    <div class="bg-cyan-950/40 border border-cyan-500/30 rounded-lg p-3 text-[11px] text-cyan-200 leading-relaxed">
+                        <span class="font-bold text-cyan-400 uppercase block mb-0.5">Pre-Approved Roster Only</span>
+                        Your teacher must add your name to the database before you can register and claim your QR License.
+                    </div>
+
+                    <div>
+                        <label class="block text-[10px] text-gray-400 uppercase font-bold tracking-widest mb-1">Guild / Section</label>
+                        <select id="auth-reg-section" required
+                            class="w-full bg-black/80 border border-gray-700 focus:border-cyan-500 rounded-lg px-3 py-2.5 text-sm text-white outline-none transition-colors">
+                            <option value="">Select your Guild / Section...</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-[10px] text-gray-400 uppercase font-bold tracking-widest mb-1">Full Name (As listed by Teacher)</label>
+                        <input id="auth-reg-name" type="text" autocomplete="name" required
+                            class="w-full bg-black/80 border border-gray-700 focus:border-cyan-500 rounded-lg px-3 py-2.5 text-sm text-white outline-none transition-colors"
+                            placeholder="e.g. Juan Dela Cruz or Dela Cruz, Juan">
+                    </div>
+
+                    <div>
+                        <label class="block text-[10px] text-gray-400 uppercase font-bold tracking-widest mb-1">Create Username</label>
+                        <input id="auth-reg-username" type="text" autocomplete="username" required minlength="3" maxlength="24"
+                            class="w-full bg-black/80 border border-gray-700 focus:border-cyan-500 rounded-lg px-3 py-2.5 text-sm text-white outline-none transition-colors"
+                            placeholder="3-24 chars (letters, numbers, . _ -)">
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[10px] text-gray-400 uppercase font-bold tracking-widest mb-1">Password</label>
+                            <div class="relative">
+                                <input id="auth-reg-password" type="password" autocomplete="new-password" required minlength="4" maxlength="64"
+                                    class="w-full bg-black/80 border border-gray-700 focus:border-cyan-500 rounded-lg px-3 py-2.5 pr-12 text-sm text-white outline-none transition-colors"
+                                    placeholder="Min 4 chars">
+                                <button type="button" onclick="App.Auth.togglePassword('auth-reg-password', this)"
+                                    class="absolute right-1.5 top-1/2 -translate-y-1/2 text-[9px] text-gray-400 hover:text-white font-mono uppercase px-1.5 py-1">
+                                    Show
+                                </button>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] text-gray-400 uppercase font-bold tracking-widest mb-1">Confirm</label>
+                            <div class="relative">
+                                <input id="auth-reg-confirm" type="password" autocomplete="new-password" required minlength="4" maxlength="64"
+                                    class="w-full bg-black/80 border border-gray-700 focus:border-cyan-500 rounded-lg px-3 py-2.5 pr-12 text-sm text-white outline-none transition-colors"
+                                    placeholder="Repeat">
+                                <button type="button" onclick="App.Auth.togglePassword('auth-reg-confirm', this)"
+                                    class="absolute right-1.5 top-1/2 -translate-y-1/2 text-[9px] text-gray-400 hover:text-white font-mono uppercase px-1.5 py-1">
+                                    Show
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button id="btn-auth-reg-submit" type="submit"
+                        class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 rounded-lg uppercase tracking-widest text-xs shadow-lg shadow-blue-950/60 transition-all cursor-pointer mt-2">
+                        ACTIVATE &amp; GET QR LICENSE
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- DIGITAL HUNTER LICENSE MODAL -->
+    <div id="license-overlay"
+        class="hidden absolute inset-0 z-[75] bg-black/92 backdrop-blur-md flex items-center justify-center p-4">
+        <div
+            class="bg-gray-900 border border-blue-500/40 rounded-2xl w-full max-w-md max-h-[92vh] overflow-y-auto custom-scroll p-5 shadow-[0_0_50px_rgba(37,99,235,0.35)] animate-fade-in-up relative">
+            <button onclick="App.License.close()" type="button"
+                class="absolute top-3 right-3 text-gray-400 hover:text-white bg-gray-800/80 hover:bg-red-600/80 rounded-full w-8 h-8 flex items-center justify-center transition-colors z-10">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                </svg>
+            </button>
+
+            <div class="text-center mb-4">
+                <div class="text-[10px] text-blue-400 font-mono uppercase tracking-[0.3em]">SYSTEM CREDENTIAL</div>
+                <h3 class="text-xl font-black text-white cinzel tracking-wider">DIGITAL HUNTER LICENSE</h3>
+            </div>
+
+            <div id="license-welcome-banner"
+                class="hidden mb-4 bg-emerald-950/60 border border-emerald-500/50 rounded-lg p-3 text-center">
+                <div class="text-xs font-bold text-emerald-300 uppercase tracking-wider">ACCOUNT ACTIVATED!</div>
+                <div class="text-[11px] text-emerald-200/80 mt-0.5">Save or download your QR License below. You can also log in anytime using your username &amp; password.</div>
+            </div>
+
+            <!-- Exportable License Card -->
+            <div id="ht-license-card"
+                class="relative w-full aspect-[85/54] bg-[#111111] text-white rounded-xl p-4 border border-gray-700 shadow-2xl overflow-hidden flex justify-between">
+                <img id="ht-license-watermark" src="" alt=""
+                    class="hidden absolute inset-0 w-full h-full object-contain opacity-15 pointer-events-none p-4">
+
+                <div class="relative z-10 flex flex-col justify-between min-w-0 pr-2 flex-1">
+                    <div>
+                        <div class="text-[9px] text-gray-400 uppercase tracking-[0.2em] font-bold">Hunter License</div>
+                        <div id="ht-license-name" class="text-base sm:text-lg font-extrabold uppercase tracking-tight leading-tight mt-0.5 break-words">HUNTER NAME</div>
+                        <div id="ht-license-info" class="text-[10px] text-gray-400 font-mono mt-0.5 truncate">JOB // GUILD</div>
+                    </div>
+                    <div class="flex items-end gap-2.5 mt-2">
+                        <div class="w-16 h-20 sm:w-20 sm:h-24 bg-gray-800 rounded-md overflow-hidden border border-gray-600 shrink-0">
+                            <img id="ht-license-photo" src="" alt="Hunter Photo" class="w-full h-full object-cover">
+                        </div>
+                        <div class="text-[9px] text-gray-500 font-mono pb-0.5">
+                            <div>ID</div>
+                            <div id="ht-license-id" class="text-gray-300 font-bold">H-000000</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="relative z-10 flex flex-col justify-between items-end shrink-0 pl-2">
+                    <div id="ht-license-rank" class="text-4xl font-black cinzel leading-none rank-e">E</div>
+                    <div class="bg-white p-1.5 rounded-md shadow-md">
+                        <img id="ht-license-qr" src="" alt="Hunter QR Code" class="w-20 h-20 sm:w-24 sm:h-24 block">
+                    </div>
+                </div>
+            </div>
+
+            <div id="ht-license-account-note" class="mt-3 text-center text-[11px] text-gray-400 font-mono"></div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-4">
+                <button id="btn-license-download" type="button" onclick="App.License.downloadPng()"
+                    class="bg-blue-600 hover:bg-blue-500 text-white font-bold py-2.5 px-4 rounded-lg uppercase tracking-wider text-xs transition-all flex items-center justify-center gap-2 cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                    </svg>
+                    Download License (PNG)
+                </button>
+                <button type="button" onclick="App.License.close()"
+                    class="border border-gray-600 text-gray-300 hover:text-white hover:border-gray-400 font-bold py-2.5 px-4 rounded-lg uppercase tracking-wider text-xs transition-all cursor-pointer">
+                    Continue to Profile
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ONCE-A-DAY PWA INSTALL POPUP (Mobile Only, No Permanent Button) -->
+    <div id="pwa-install-overlay"
+        class="hidden absolute inset-0 z-[80] bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div
+            class="bg-gray-900 border border-blue-500/50 rounded-2xl w-full max-w-sm p-5 shadow-[0_0_40px_rgba(37,99,235,0.4)] animate-fade-in-up relative overflow-hidden">
+            <div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-blue-600 via-cyan-400 to-blue-600"></div>
+
+            <button onclick="App.PWA.dismiss()" type="button" aria-label="Close install prompt"
+                class="absolute top-3 right-3 text-gray-400 hover:text-white bg-gray-800/80 hover:bg-red-600/80 rounded-full w-8 h-8 flex items-center justify-center transition-colors">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                </svg>
+            </button>
+
+            <div class="flex items-center gap-3.5 mb-3 pr-8">
+                <img src="./icons/icon-192.png" alt="Hunter Terminal Icon"
+                    class="w-12 h-12 rounded-xl border border-blue-500/40 shadow-lg shrink-0 bg-[#020617]">
+                <div>
+                    <div class="text-[9px] text-cyan-400 font-mono uppercase tracking-[0.25em]">SYSTEM NOTIFICATION</div>
+                    <h3 class="text-base font-black text-white cinzel tracking-wider leading-tight">INSTALL HUNTER TERMINAL</h3>
+                </div>
+            </div>
+
+            <p class="text-xs text-gray-300 leading-relaxed mb-4">
+                Add Hunter Terminal to your phone's home screen for fullscreen access and instant one-tap launch.
+            </p>
+
+            <!-- Android / Chromium Native Install Actions -->
+            <div id="pwa-android-actions" class="grid grid-cols-2 gap-2.5">
+                <button type="button" onclick="App.PWA.dismiss()"
+                    class="border border-gray-600 text-gray-300 hover:text-white hover:border-gray-400 font-bold py-2.5 px-3 rounded-lg uppercase tracking-wider text-xs transition-all cursor-pointer">
+                    Not Today
+                </button>
+                <button type="button" onclick="App.PWA.triggerInstall()"
+                    class="bg-blue-600 hover:bg-blue-500 text-white font-bold py-2.5 px-3 rounded-lg uppercase tracking-wider text-xs shadow-lg shadow-blue-950/60 transition-all cursor-pointer">
+                    Install App
+                </button>
+            </div>
+
+            <!-- iOS Safari Add-to-Home-Screen Guide -->
+            <div id="pwa-ios-actions" class="hidden space-y-3">
+                <div class="bg-black/60 border border-blue-900/50 rounded-xl p-3 space-y-2 text-[11px] text-gray-300 font-mono">
+                    <div class="flex items-center gap-2">
+                        <span class="w-5 h-5 rounded-full bg-blue-900/70 border border-blue-500/50 text-blue-300 flex items-center justify-center text-[10px] font-bold shrink-0">1</span>
+                        <span>Tap the <span class="text-cyan-300 font-bold">Share</span> icon at the bottom of Safari</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="w-5 h-5 rounded-full bg-blue-900/70 border border-blue-500/50 text-blue-300 flex items-center justify-center text-[10px] font-bold shrink-0">2</span>
+                        <span>Tap <span class="text-cyan-300 font-bold">"Add to Home Screen"</span></span>
+                    </div>
+                </div>
+                <button type="button" onclick="App.PWA.dismiss()"
+                    class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-2.5 px-4 rounded-lg uppercase tracking-wider text-xs transition-all cursor-pointer">
+                    Got It
+                </button>
             </div>
         </div>
     </div>
@@ -684,6 +979,9 @@ v1.7.29 - 2026-04-01 01:31:00 - Fix - Quest Monster System: switched SPRITE_BASE
 
                     // 4. Keyboard Shortcuts
                     this.bindKeys();
+
+                    // 5. PWA Service Worker & Once-a-Day Mobile Install Prompt
+                    this.PWA.init();
                 },
 
                 // --- EVENT BINDING ---
@@ -694,9 +992,10 @@ v1.7.29 - 2026-04-01 01:31:00 - Fix - Quest Monster System: switched SPRITE_BASE
                         if (savedId) {
                             App.Profile.login(savedId);
                         } else {
-                            App.Scanner.start('login');
+                            App.Auth.open('login');
                         }
                     };
+                    document.getElementById('btn-hunter-register').onclick = () => App.Auth.open('register');
                     document.getElementById('btn-vs-mode').onclick = () => App.VS.enterMode();
                     this.els.btnTerminateScan.addEventListener('click', () => this.Scanner.stop());
                 },
@@ -704,6 +1003,17 @@ v1.7.29 - 2026-04-01 01:31:00 - Fix - Quest Monster System: switched SPRITE_BASE
                 bindKeys() {
                     let buffer = "";
                     document.addEventListener('keydown', (e) => {
+                        const target = e.target;
+                        if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) {
+                            return;
+                        }
+                        const authOverlay = document.getElementById('auth-overlay');
+                        const licenseOverlay = document.getElementById('license-overlay');
+                        const pwaOverlay = document.getElementById('pwa-install-overlay');
+                        if ((authOverlay && !authOverlay.classList.contains('hidden')) || (licenseOverlay && !licenseOverlay.classList.contains('hidden')) || (pwaOverlay && !pwaOverlay.classList.contains('hidden'))) {
+                            return;
+                        }
+
                         // Spacebar Demo Mode
                         if (e.code === 'Space') {
                             if (!this.state.systemData.settings || this.state.systemData.settings['demo_active'] !== 'true') return;
@@ -814,6 +1124,525 @@ v1.7.29 - 2026-04-01 01:31:00 - Fix - Quest Monster System: switched SPRITE_BASE
                                 if (i === attempts - 1) throw e;
                                 await delay(2000 + (i * 1000)); // Wait 2s, 3s, 4s, etc.
                             }
+                        }
+                    },
+
+                    async postAction(op, payload = {}) {
+                        const response = await fetch(API_URL, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                            body: JSON.stringify({ op, ...payload })
+                        });
+                        if (!response.ok) {
+                            throw new Error(`Server error (${response.status})`);
+                        }
+                        const text = await response.text();
+                        try {
+                            return JSON.parse(text);
+                        } catch (e) {
+                            throw new Error('Unexpected server response. Please ensure the latest backend script is deployed.');
+                        }
+                    }
+                },
+
+                // --- PWA SERVICE WORKER & ONCE-A-DAY INSTALL POPUP ---
+                PWA: {
+                    STORAGE_DATE_KEY: 'ht_pwa_prompt_last_date',
+                    STORAGE_INSTALLED_KEY: 'ht_pwa_installed',
+                    deferredPrompt: null,
+                    scheduled: false,
+                    retryTimer: null,
+                    retryCount: 0,
+
+                    getTodayKey() {
+                        const d = new Date();
+                        const y = d.getFullYear();
+                        const m = String(d.getMonth() + 1).padStart(2, '0');
+                        const day = String(d.getDate()).padStart(2, '0');
+                        return `${y}-${m}-${day}`;
+                    },
+
+                    isStandalone() {
+                        try {
+                            const mqStandalone = typeof window.matchMedia === 'function' &&
+                                (window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches);
+                            const iosStandalone = window.navigator && window.navigator.standalone === true;
+                            const twaReferrer = typeof document !== 'undefined' && typeof document.referrer === 'string' && document.referrer.startsWith('android-app://');
+                            const apkWebView = Boolean(window.AppInventor);
+                            const markedInstalled = typeof localStorage !== 'undefined' && localStorage.getItem(this.STORAGE_INSTALLED_KEY) === 'true';
+                            return Boolean(mqStandalone || iosStandalone || twaReferrer || apkWebView || markedInstalled);
+                        } catch (e) {
+                            return false;
+                        }
+                    },
+
+                    isMobileDevice() {
+                        const ua = (navigator && navigator.userAgent) || '';
+                        const platform = (navigator && navigator.platform) || '';
+                        const touchPoints = (navigator && navigator.maxTouchPoints) || 0;
+                        return /Android|iPhone|iPad|iPod|Mobile/i.test(ua) || (platform === 'MacIntel' && touchPoints > 1);
+                    },
+
+                    isIosSafari() {
+                        const ua = (navigator && navigator.userAgent) || '';
+                        const platform = (navigator && navigator.platform) || '';
+                        const touchPoints = (navigator && navigator.maxTouchPoints) || 0;
+                        const isIos = /iPhone|iPad|iPod/i.test(ua) || (platform === 'MacIntel' && touchPoints > 1);
+                        const isOtherIosBrowser = /(CriOS|FxiOS|EdgiOS|OPiOS)/i.test(ua);
+                        return isIos && !isOtherIosBrowser;
+                    },
+
+                    hasShownToday() {
+                        try {
+                            return localStorage.getItem(this.STORAGE_DATE_KEY) === this.getTodayKey();
+                        } catch (e) {
+                            return false;
+                        }
+                    },
+
+                    markShownToday() {
+                        try {
+                            localStorage.setItem(this.STORAGE_DATE_KEY, this.getTodayKey());
+                        } catch (e) {}
+                    },
+
+                    isBlockingOverlayOpen() {
+                        const loader = document.getElementById('loading-overlay');
+                        if (loader && !loader.classList.contains('opacity-0')) return true;
+
+                        const blockingIds = ['scanner-overlay', 'auth-overlay', 'license-overlay', 'ap-input-overlay', 'quit-confirm-overlay'];
+                        return blockingIds.some(id => {
+                            const el = document.getElementById(id);
+                            return el && !el.classList.contains('hidden');
+                        });
+                    },
+
+                    init() {
+                        if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+                            navigator.serviceWorker.register('./sw.js').catch(err => console.warn('SW registration skipped:', err));
+                        }
+
+                        window.addEventListener('beforeinstallprompt', (e) => {
+                            e.preventDefault();
+                            this.deferredPrompt = e;
+                            this.schedulePopup('android');
+                        });
+
+                        window.addEventListener('appinstalled', () => {
+                            try { localStorage.setItem(this.STORAGE_INSTALLED_KEY, 'true'); } catch (err) {}
+                            this.deferredPrompt = null;
+                            this.close();
+                            if (App.UI && App.UI.showToast) App.UI.showToast('Hunter Terminal Installed!');
+                        });
+
+                        if (this.isIosSafari() && !this.isStandalone() && !this.hasShownToday()) {
+                            this.schedulePopup('ios');
+                        }
+                    },
+
+                    schedulePopup(mode) {
+                        if (this.isStandalone() || !this.isMobileDevice() || this.hasShownToday() || this.scheduled) {
+                            return;
+                        }
+                        this.scheduled = true;
+                        this.retryCount = 0;
+
+                        const attemptShow = () => {
+                            if (this.isStandalone() || this.hasShownToday()) return;
+                            if (this.isBlockingOverlayOpen()) {
+                                if (this.retryCount < 10) {
+                                    this.retryCount++;
+                                    this.retryTimer = setTimeout(attemptShow, 3000);
+                                }
+                                return;
+                            }
+                            this.show(mode);
+                        };
+
+                        this.retryTimer = setTimeout(attemptShow, 2500);
+                    },
+
+                    show(mode = 'android') {
+                        const overlay = document.getElementById('pwa-install-overlay');
+                        if (!overlay) return;
+
+                        this.markShownToday();
+
+                        const androidActions = document.getElementById('pwa-android-actions');
+                        const iosActions = document.getElementById('pwa-ios-actions');
+                        if (mode === 'ios') {
+                            if (androidActions) androidActions.classList.add('hidden');
+                            if (iosActions) iosActions.classList.remove('hidden');
+                        } else {
+                            if (iosActions) iosActions.classList.add('hidden');
+                            if (androidActions) androidActions.classList.remove('hidden');
+                        }
+
+                        overlay.classList.remove('hidden');
+                    },
+
+                    async triggerInstall() {
+                        if (!this.deferredPrompt) {
+                            this.close();
+                            return;
+                        }
+                        const promptEvent = this.deferredPrompt;
+                        this.deferredPrompt = null;
+                        try {
+                            promptEvent.prompt();
+                            const choice = await promptEvent.userChoice;
+                            if (choice && choice.outcome === 'accepted') {
+                                try { localStorage.setItem(this.STORAGE_INSTALLED_KEY, 'true'); } catch (err) {}
+                                if (App.UI && App.UI.showToast) App.UI.showToast('Installing Hunter Terminal...');
+                            }
+                        } catch (err) {
+                            console.warn('Install prompt error:', err);
+                        } finally {
+                            this.close();
+                        }
+                    },
+
+                    dismiss() {
+                        this.markShownToday();
+                        this.close();
+                    },
+
+                    close() {
+                        if (this.retryTimer) {
+                            clearTimeout(this.retryTimer);
+                            this.retryTimer = null;
+                        }
+                        const overlay = document.getElementById('pwa-install-overlay');
+                        if (overlay) overlay.classList.add('hidden');
+                    }
+                },
+
+                // --- AUTHENTICATION & ACCOUNT REGISTRATION ---
+                Auth: {
+                    activeTab: 'login',
+
+                    open(tab = 'login') {
+                        const overlay = document.getElementById('auth-overlay');
+                        if (!overlay) return;
+                        this.populateSections();
+                        this.setStatus('', false);
+                        this.switchTab(tab);
+                        overlay.classList.remove('hidden');
+                        setTimeout(() => {
+                            const focusId = tab === 'register' ? 'auth-reg-section' : 'auth-login-username';
+                            const el = document.getElementById(focusId);
+                            if (el) el.focus();
+                        }, 50);
+                    },
+
+                    close() {
+                        const overlay = document.getElementById('auth-overlay');
+                        if (overlay) overlay.classList.add('hidden');
+                        this.setStatus('', false);
+                    },
+
+                    switchTab(tab) {
+                        this.activeTab = tab === 'register' ? 'register' : 'login';
+                        this.setStatus('', false);
+
+                        const loginForm = document.getElementById('auth-login-form');
+                        const regForm = document.getElementById('auth-register-form');
+                        const tabLogin = document.getElementById('auth-tab-login');
+                        const tabReg = document.getElementById('auth-tab-register');
+
+                        if (this.activeTab === 'login') {
+                            loginForm.classList.remove('hidden');
+                            regForm.classList.add('hidden');
+                            tabLogin.className = 'py-2 rounded-md text-xs font-bold uppercase tracking-widest transition-all bg-blue-600 text-white shadow';
+                            tabReg.className = 'py-2 rounded-md text-xs font-bold uppercase tracking-widest transition-all text-gray-400 hover:text-white';
+                        } else {
+                            this.populateSections();
+                            loginForm.classList.add('hidden');
+                            regForm.classList.remove('hidden');
+                            tabReg.className = 'py-2 rounded-md text-xs font-bold uppercase tracking-widest transition-all bg-cyan-600 text-white shadow';
+                            tabLogin.className = 'py-2 rounded-md text-xs font-bold uppercase tracking-widest transition-all text-gray-400 hover:text-white';
+                        }
+                    },
+
+                    switchToQrLogin() {
+                        this.close();
+                        App.Scanner.start('login');
+                    },
+
+                    togglePassword(inputId, btn) {
+                        const inp = document.getElementById(inputId);
+                        if (!inp) return;
+                        const isHidden = inp.type === 'password';
+                        inp.type = isHidden ? 'text' : 'password';
+                        if (btn) btn.textContent = isHidden ? 'Hide' : 'Show';
+                    },
+
+                    populateSections() {
+                        const select = document.getElementById('auth-reg-section');
+                        if (!select) return;
+                        const currentVal = select.value;
+                        const sections = Object.keys(App.state.systemData?.hunters || {}).sort();
+                        select.innerHTML = '<option value="">Select your Guild / Section...</option>' +
+                            sections.map(sec => `<option value="${App.Helpers.escHtml(sec)}">${App.Helpers.escHtml(sec)}</option>`).join('');
+                        if (currentVal && sections.includes(currentVal)) {
+                            select.value = currentVal;
+                        }
+                    },
+
+                    setStatus(msg, isError = false) {
+                        const box = document.getElementById('auth-status-box');
+                        if (!box) return;
+                        if (!msg) {
+                            box.classList.add('hidden');
+                            box.textContent = '';
+                            return;
+                        }
+                        box.textContent = msg;
+                        box.className = isError
+                            ? 'mb-4 p-3 rounded-lg border text-xs font-mono leading-relaxed bg-red-950/60 border-red-500/50 text-red-200'
+                            : 'mb-4 p-3 rounded-lg border text-xs font-mono leading-relaxed bg-emerald-950/60 border-emerald-500/50 text-emerald-200';
+                    },
+
+                    setBusy(btn, busy, idleText) {
+                        if (!btn) return;
+                        btn.disabled = busy;
+                        if (busy) {
+                            btn.classList.add('opacity-60', 'cursor-not-allowed');
+                            btn.textContent = 'SYSTEM PROCESSING...';
+                        } else {
+                            btn.classList.remove('opacity-60', 'cursor-not-allowed');
+                            btn.textContent = idleText;
+                        }
+                    },
+
+                    async submitLogin(e) {
+                        e.preventDefault();
+                        const username = document.getElementById('auth-login-username').value.trim();
+                        const password = document.getElementById('auth-login-password').value;
+                        const btn = document.getElementById('btn-auth-login-submit');
+
+                        if (!username || !password) {
+                            this.setStatus('Please enter your username and password.', true);
+                            return;
+                        }
+
+                        this.setStatus('', false);
+                        this.setBusy(btn, true, 'LOGIN TO TERMINAL');
+
+                        try {
+                            const res = await App.API.postAction('loginHunterAccount', { username, password });
+                            if (res.status !== 'success' || !res.hunterId) {
+                                this.setStatus(res.message || 'Invalid username or password.', true);
+                                return;
+                            }
+
+                            if (!App.Helpers.findHunter(res.hunterId)) {
+                                await App.API.refreshData();
+                            }
+
+                            document.getElementById('auth-login-password').value = '';
+                            this.close();
+                            App.Profile.login(res.hunterId);
+                        } catch (err) {
+                            console.error(err);
+                            this.setStatus(err.message || 'Connection error. Please try again.', true);
+                        } finally {
+                            this.setBusy(btn, false, 'LOGIN TO TERMINAL');
+                        }
+                    },
+
+                    async submitRegister(e) {
+                        e.preventDefault();
+                        const section = document.getElementById('auth-reg-section').value.trim();
+                        const fullName = document.getElementById('auth-reg-name').value.trim();
+                        const username = document.getElementById('auth-reg-username').value.trim();
+                        const password = document.getElementById('auth-reg-password').value;
+                        const confirm = document.getElementById('auth-reg-confirm').value;
+                        const btn = document.getElementById('btn-auth-reg-submit');
+
+                        if (!section) {
+                            this.setStatus('Please select your Guild / Section.', true);
+                            return;
+                        }
+                        if (!fullName) {
+                            this.setStatus('Please type your full name as listed by your teacher.', true);
+                            return;
+                        }
+                        if (!/^[a-zA-Z0-9._-]{3,24}$/.test(username)) {
+                            this.setStatus('Username must be 3-24 characters (letters, numbers, dot, underscore, or hyphen).', true);
+                            return;
+                        }
+                        if (password.length < 4 || password.length > 64) {
+                            this.setStatus('Password must be 4-64 characters long.', true);
+                            return;
+                        }
+                        if (password !== confirm) {
+                            this.setStatus('Passwords do not match.', true);
+                            return;
+                        }
+
+                        this.setStatus('', false);
+                        this.setBusy(btn, true, 'ACTIVATE & GET QR LICENSE');
+
+                        try {
+                            const res = await App.API.postAction('claimHunterAccount', {
+                                section,
+                                fullName,
+                                username,
+                                password
+                            });
+
+                            if (res.status !== 'success' || !res.hunterId) {
+                                this.setStatus(res.message || 'Registration failed.', true);
+                                return;
+                            }
+
+                            document.getElementById('auth-reg-password').value = '';
+                            document.getElementById('auth-reg-confirm').value = '';
+
+                            await App.API.refreshData();
+                            this.close();
+                            App.Profile.login(res.hunterId);
+                            App.License.open(res.hunterId, { isNewRegistration: true });
+                        } catch (err) {
+                            console.error(err);
+                            this.setStatus(err.message || 'Connection error. Please try again.', true);
+                        } finally {
+                            this.setBusy(btn, false, 'ACTIVATE & GET QR LICENSE');
+                        }
+                    }
+                },
+
+                // --- DIGITAL HUNTER LICENSE & QR MODAL ---
+                License: {
+                    currentHunterId: null,
+
+                    open(hunterId, options = {}) {
+                        const hunter = App.Helpers.findHunter(hunterId);
+                        if (!hunter) {
+                            App.UI.showToast('Hunter record not found.', true);
+                            return;
+                        }
+                        if (typeof qrcode !== 'function') {
+                            App.UI.showToast('QR generator is still loading. Try again.', true);
+                            return;
+                        }
+
+                        this.currentHunterId = hunter.ID;
+
+                        const banner = document.getElementById('license-welcome-banner');
+                        if (banner) {
+                            if (options.isNewRegistration) banner.classList.remove('hidden');
+                            else banner.classList.add('hidden');
+                        }
+
+                        const nameEl = document.getElementById('ht-license-name');
+                        const infoEl = document.getElementById('ht-license-info');
+                        const idEl = document.getElementById('ht-license-id');
+                        const rankEl = document.getElementById('ht-license-rank');
+                        const qrEl = document.getElementById('ht-license-qr');
+                        const photoEl = document.getElementById('ht-license-photo');
+                        const wmEl = document.getElementById('ht-license-watermark');
+                        const noteEl = document.getElementById('ht-license-account-note');
+
+                        const rank = (hunter.Rank || 'E').toUpperCase();
+                        let infoLine = `${(hunter.Job || 'HUNTER').toUpperCase()} // ${String(hunter.Guild || '').toUpperCase()}`;
+                        if (hunter.OtherInfo) infoLine += ` // ${String(hunter.OtherInfo).toUpperCase()}`;
+
+                        nameEl.textContent = hunter.Name || 'UNKNOWN HUNTER';
+                        infoEl.textContent = infoLine;
+                        idEl.textContent = hunter.ID;
+                        rankEl.textContent = rank;
+                        rankEl.className = `text-4xl font-black cinzel leading-none rank-${rank.toLowerCase()}`;
+
+                        const qr = qrcode(0, 'M');
+                        qr.addData(String(hunter.ID));
+                        qr.make();
+                        qrEl.src = qr.createDataURL(6, 0);
+
+                        if (noteEl) {
+                            noteEl.innerHTML = hunter.Username
+                                ? `Registered Username: <span class="text-emerald-400 font-bold">@${App.Helpers.escHtml(hunter.Username)}</span>`
+                                : 'Scan this QR at Hunter Terminal or VS Mode.';
+                        }
+
+                        // Set safe Data URL fallback first, then load Drive image as Data URL for clean PNG export
+                        photoEl.src = DEFAULT_AVATAR_B64;
+                        if (hunter.PhotoURL) {
+                            this.loadImageAsDataUrl(App.Helpers.getDirectGdriveUrl(hunter.PhotoURL))
+                                .then(dataUrl => {
+                                    if (this.currentHunterId === hunter.ID && dataUrl) photoEl.src = dataUrl;
+                                })
+                                .catch(() => {});
+                        }
+
+                        const guildLogoSetting = App.state.systemData?.settings?.['logo_guild_' + hunter.Guild];
+                        if (wmEl) {
+                            wmEl.classList.add('hidden');
+                            wmEl.src = '';
+                            if (guildLogoSetting) {
+                                this.loadImageAsDataUrl(App.Helpers.getDirectGdriveUrl(guildLogoSetting))
+                                    .then(dataUrl => {
+                                        if (this.currentHunterId === hunter.ID && dataUrl) {
+                                            wmEl.src = dataUrl;
+                                            wmEl.classList.remove('hidden');
+                                        }
+                                    })
+                                    .catch(() => {});
+                            }
+                        }
+
+                        document.getElementById('license-overlay').classList.remove('hidden');
+                    },
+
+                    close() {
+                        this.currentHunterId = null;
+                        const overlay = document.getElementById('license-overlay');
+                        if (overlay) overlay.classList.add('hidden');
+                    },
+
+                    async loadImageAsDataUrl(url) {
+                        if (!url) return null;
+                        if (url.startsWith('data:')) return url;
+                        const blob = await App.Helpers.fetchImageWithRetries(url);
+                        return await new Promise((resolve, reject) => {
+                            const reader = new FileReader();
+                            reader.onload = () => resolve(reader.result);
+                            reader.onerror = reject;
+                            reader.readAsDataURL(blob);
+                        });
+                    },
+
+                    async downloadPng() {
+                        const card = document.getElementById('ht-license-card');
+                        const btn = document.getElementById('btn-license-download');
+                        if (!card || typeof html2canvas !== 'function') {
+                            App.UI.showToast('Download tool unavailable.', true);
+                            return;
+                        }
+
+                        const hunter = App.Helpers.findHunter(this.currentHunterId);
+                        const safeName = (hunter?.Name || 'Hunter').replace(/[^a-zA-Z0-9_-]/g, '_');
+                        if (btn) btn.disabled = true;
+                        App.UI.showToast('Generating License PNG...');
+
+                        try {
+                            const canvas = await html2canvas(card, {
+                                backgroundColor: '#111111',
+                                scale: 3,
+                                useCORS: true,
+                                allowTaint: false
+                            });
+                            const link = document.createElement('a');
+                            link.download = `${safeName}_Hunter_License.png`;
+                            link.href = canvas.toDataURL('image/png');
+                            link.click();
+                            App.UI.showToast('License downloaded!');
+                        } catch (err) {
+                            console.error(err);
+                            App.UI.showToast('Download failed. You can screenshot your QR card instead.', true);
+                        } finally {
+                            if (btn) btn.disabled = false;
                         }
                     }
                 },
@@ -1559,10 +2388,16 @@ v1.7.29 - 2026-04-01 01:31:00 - Fix - Quest Monster System: switched SPRITE_BASE
                     <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-4 md:mb-6 border-b border-gray-700 pb-4 gap-4 w-full">
                         <div class="flex flex-col items-start gap-2 w-full md:w-auto">
                              ${App.state.isLoggedIn ?
-                                `<button onclick="App.Profile.close()" class="bg-gray-800 hover:bg-gray-700 text-gray-300 hover:text-white px-2 py-1 md:px-3 md:py-1.5 rounded-full text-[9px] md:text-xs font-bold border border-gray-600 flex items-center gap-1 md:gap-2 transition-colors group">
-                                    <svg class="w-3 h-3 md:w-4 md:h-4 group-hover:-translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
-                                    BACK TO MENU
-                                </button>` : ''
+                                `<div class="flex flex-wrap items-center gap-2">
+                                    <button onclick="App.Profile.close()" class="bg-gray-800 hover:bg-gray-700 text-gray-300 hover:text-white px-2 py-1 md:px-3 md:py-1.5 rounded-full text-[9px] md:text-xs font-bold border border-gray-600 flex items-center gap-1 md:gap-2 transition-colors group">
+                                        <svg class="w-3 h-3 md:w-4 md:h-4 group-hover:-translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+                                        BACK TO MENU
+                                    </button>
+                                    <button onclick="App.License.open('${App.Helpers.escHtml(hunter.ID)}')" class="bg-blue-950/80 hover:bg-blue-800 text-blue-300 hover:text-white px-2.5 py-1 md:px-3 md:py-1.5 rounded-full text-[9px] md:text-xs font-bold border border-blue-500/50 flex items-center gap-1.5 transition-colors">
+                                        <svg class="w-3 h-3 md:w-3.5 md:h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"></path></svg>
+                                        MY LICENSE / QR
+                                    </button>
+                                </div>` : ''
                             }
                             <div class="text-[9px] md:text-xs text-gray-500 font-mono">ID: ${hunter.ID} // <span class="text-blue-400 animate-pulse">ONLINE</span></div>
                         </div>
@@ -2641,6 +3476,8 @@ v1.7.29 - 2026-04-01 01:31:00 - Fix - Quest Monster System: switched SPRITE_BASE
                                 h.TermArchive = safeParseObj(h.TermArchive);
 
                                 if (!h.ArchitectComment) h.ArchitectComment = "";
+                                h.Username = String(h.Username || "").trim();
+                                h.AccountRegistered = String(h.AccountRegistered).toLowerCase() === 'true' || h.Username !== "";
 
                                 // Normalize AP/SP
                                 if (h.AP === undefined && h.SP !== undefined) h.AP = h.SP;
