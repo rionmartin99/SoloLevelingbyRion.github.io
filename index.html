@@ -1,10 +1,10 @@
 <!--
 CHANGELOG:
+v1.8.3 - 2026-12-15 11:28:00 - New Feature - Conditional Leaderboard & Controlled Term Record: Hide Leaderboards tab until at least two guilds have scores in the current term, restrict Term Record to a single term only, and read the teacher-configured ht_visible_term setting from Cloud Command.
 v1.8.2 - 2026-12-15 10:55:00 - New Feature - Mobile PWA Support & Once-a-Day Install Popup: Added Web App Manifest, Apple/Android PWA meta tags, Service Worker registration, and a mobile-only once-a-day install prompt popup (Android native prompt + iOS Add-to-Home-Screen guide) with no persistent install button.
 v1.8.1 - 2026-12-15 10:45:00 - New Feature & Fix - Student Self-Registration, Password Login & Digital QR License: Added pre-approved roster registration and username/password login modal, digital Hunter License QR modal with PNG download, MY LICENSE profile shortcut, and keyboard input guard in bindKeys.
 v1.8.0 - 2026-11-23 04:43:00 - New Feature & Fix - EGS Term Performance Viewport: Added TERM RECORD tab (Term 1-3 slot scores, Initial Grade, Transmuted Term Grade, Descriptor, and Final Summary); upgraded STATUS Academic Performance & Exam Simulator to dynamic EGS weights (20/50/30 default) and DEFAULT.XLSX transmutation table.
 v1.7.36 - 2026-05-28 22:30:00 - Fix - Hunter Terminal: Enable desktop scrollability on status container and filter out hunters with 0 XP from seasonal leaderboard on reset.
-v1.7.35 - 2026-04-01 19:28:00 - UI Update - Redefined XP Ranks: Updated thresholds (81-100: SS-Rank, 61-80: S-Rank, 51-60: A-Rank, 31-50: B-Rank, 21-30: C-Rank, 11-20: D-Rank, 5-10: E-Rank) and renamed "National Level" label to "SS-Rank".
 -->
 <!DOCTYPE html>
 <html lang="en">
@@ -2315,7 +2315,8 @@ v1.7.35 - 2026-04-01 19:28:00 - UI Update - Redefined XP Ranks: Updated threshol
 
                         // Pre-compute tab-dependent classes
                         const hasCerts = (hunter.Certificates && hunter.Certificates.length > 0);
-                        if (!['stats', 'quests', 'leaderboard', 'egs', 'recognitions'].includes(App.state.activeTab) || (App.state.activeTab === 'recognitions' && !hasCerts)) {
+                        const showLeaderboard = App.Helpers.shouldShowLeaderboard();
+                        if (!['stats', 'quests', 'leaderboard', 'egs', 'recognitions'].includes(App.state.activeTab) || (App.state.activeTab === 'recognitions' && !hasCerts) || (App.state.activeTab === 'leaderboard' && !showLeaderboard)) {
                             App.state.activeTab = 'stats';
                         }
 
@@ -2405,7 +2406,7 @@ v1.7.35 - 2026-04-01 19:28:00 - UI Update - Redefined XP Ranks: Updated threshol
                             <button onclick="App.Profile.switchTab('stats')" id="btn-stats" class="text-[10px] md:text-sm font-bold ${statsBtnClass} uppercase border-b-2 px-1 py-1 md:px-2 transition-colors whitespace-nowrap">STATUS</button>
                             <button onclick="App.Profile.switchTab('quests')" id="btn-quests" class="text-[10px] md:text-sm font-bold ${questsBtnClass} uppercase border-b-2 px-1 py-1 md:px-2 transition-colors whitespace-nowrap">MISSIONS</button>
                             <button onclick="App.Profile.switchTab('egs')" id="btn-egs" class="text-[10px] md:text-sm font-bold ${egsBtnClass} uppercase border-b-2 px-1 py-1 md:px-2 transition-colors whitespace-nowrap">TERM RECORD</button>
-                            <button onclick="App.Profile.switchTab('leaderboard')" id="btn-leaderboard" class="text-[10px] md:text-sm font-bold ${leaderboardBtnClass} uppercase border-b-2 px-1 py-1 md:px-2 transition-colors whitespace-nowrap">LEADERBOARDS</button>
+                            ${showLeaderboard ? `<button onclick="App.Profile.switchTab('leaderboard')" id="btn-leaderboard" class="text-[10px] md:text-sm font-bold ${leaderboardBtnClass} uppercase border-b-2 px-1 py-1 md:px-2 transition-colors whitespace-nowrap">LEADERBOARDS</button>` : ''}
                             ${hasCerts ? `<button onclick="App.Profile.switchTab('recognitions')" id="btn-recognitions" class="text-[10px] md:text-sm font-bold ${recognitionsBtnClass} uppercase border-b-2 px-1 py-1 md:px-2 transition-colors whitespace-nowrap">RECOGNITIONS</button>` : ''}
                         </div>
                     </div>
@@ -2553,9 +2554,8 @@ v1.7.35 - 2026-04-01 19:28:00 - UI Update - Redefined XP Ranks: Updated threshol
                         ${dungeonHtml}
                         <div class="overflow-y-auto pr-2 quest-scroll flex-grow">${questListHtml}</div>
                     </div>
-                    <div class="${leaderboardClass}" id="view-leaderboard">
-                        <h2 class="text-xl md:text-2xl font-black text-white cinzel mb-4">SEASONAL RANKINGS</h2>
-                        ${this.renderSeasonalLeaderboard()}
+                    <div class="${showLeaderboard ? leaderboardClass : 'hidden'}" id="view-leaderboard">
+                        ${showLeaderboard ? `<h2 class="text-xl md:text-2xl font-black text-white cinzel mb-4">SEASONAL RANKINGS</h2>${this.renderSeasonalLeaderboard()}` : ''}
                     </div>
                     <div class="${egsClass}" id="view-egs">
                         ${this.renderEgsViewport(hunter)}
@@ -2680,6 +2680,9 @@ v1.7.35 - 2026-04-01 19:28:00 - UI Update - Redefined XP Ranks: Updated threshol
                     },
 
                     switchTab(tabName) {
+                        if (tabName === 'leaderboard' && !App.Helpers.shouldShowLeaderboard()) {
+                            tabName = 'stats';
+                        }
                         App.state.activeTab = tabName;
 
                         const stats = document.getElementById('view-stats');
@@ -2713,7 +2716,7 @@ v1.7.35 - 2026-04-01 19:28:00 - UI Update - Redefined XP Ranks: Updated threshol
                     },
 
                     setEgsTermTab(termTab, hunterId) {
-                        App.state.egsTermTab = termTab;
+                        App.state.egsTermTab = App.Helpers.getHunterTerminalVisibleTerm();
                         const viewEl = document.getElementById('view-egs');
                         const hunter = App.Helpers.findHunter(hunterId);
                         if (viewEl && hunter) {
@@ -2726,31 +2729,25 @@ v1.7.35 - 2026-04-01 19:28:00 - UI Update - Redefined XP Ranks: Updated threshol
                         const w = cfg.weights;
                         const section = hunter.Guild || hunter.Section || '';
                         const secGrade = (cfg.sectionGrades && cfg.sectionGrades[section]) || cfg.gradeLevel || '—';
-                        const activeSub = App.state.egsTermTab || cfg.activeTerm || '1';
+                        const activeSub = App.Helpers.getHunterTerminalVisibleTerm();
                         const e = App.Helpers.escHtml;
 
-                        const termTabs = [
-                            { id: '1', label: 'TERM 1' },
-                            { id: '2', label: 'TERM 2' },
-                            { id: '3', label: 'TERM 3' },
-                            { id: 'final', label: 'FINAL' }
-                        ];
+                        const termLabel = activeSub === 'final' ? 'FINAL GRADE SUMMARY' : `TERM ${activeSub}`;
+                        const isCurrentTerm = activeSub === cfg.activeTerm;
 
                         const headerBar = `
                             <div class="bg-gray-900/80 border border-gray-800 rounded-xl p-3 mb-4">
-                                <div class="flex flex-wrap items-center justify-between gap-2 mb-2 pb-2 border-b border-gray-800">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
                                     <div>
                                         <div class="text-xs font-black text-white cinzel uppercase tracking-wider">${e(cfg.subject)} · Term Performance</div>
                                         <div class="text-[10px] text-gray-400">Section: <span class="text-cyan-400 font-bold">${e(section)}</span> · Grade ${e(secGrade)} · S.Y. ${e(cfg.schoolYear)}</div>
                                     </div>
-                                    <div class="text-[10px] text-gray-500 font-mono">Teacher: ${e(cfg.teacher)}</div>
-                                </div>
-                                <div class="flex gap-1.5 overflow-x-auto">
-                                    ${termTabs.map(t => `
-                                        <button onclick="App.Profile.setEgsTermTab('${t.id}', '${e(hunter.ID)}')" class="px-3 py-1.5 rounded text-[10px] font-bold uppercase tracking-wider border whitespace-nowrap transition-all ${activeSub === t.id ? 'bg-blue-600/20 border-blue-500 text-blue-300' : 'bg-gray-950 border-gray-800 text-gray-400 hover:text-white'}">
-                                            ${t.label}${t.id === cfg.activeTerm ? ' •' : ''}
-                                        </button>
-                                    `).join('')}
+                                    <div class="flex flex-col items-end gap-1">
+                                        <span class="px-2.5 py-1 rounded text-[10px] font-bold uppercase tracking-wider border bg-blue-600/20 border-blue-500 text-blue-300">
+                                            ${e(termLabel)}${isCurrentTerm ? ' · CURRENT' : ''}
+                                        </span>
+                                        <div class="text-[10px] text-gray-500 font-mono">Teacher: ${e(cfg.teacher)}</div>
+                                    </div>
                                 </div>
                             </div>
                         `;
@@ -3593,6 +3590,43 @@ v1.7.35 - 2026-04-01 19:28:00 - UI Update - Redefined XP Ranks: Updated threshol
 
                     getEgsWeights() {
                         return this.getEgsConfig().weights;
+                    },
+
+                    getHunterTerminalVisibleTerm() {
+                        const cfg = this.getEgsConfig();
+                        const raw = String(App.state.systemData?.settings?.ht_visible_term || '').trim().toLowerCase();
+                        if (raw === '1' || raw === '2' || raw === '3' || raw === 'final') {
+                            return raw;
+                        }
+                        return String(cfg.activeTerm || '1');
+                    },
+
+                    countScoredGuildsInTerm(term) {
+                        const cfg = this.getEgsConfig();
+                        const targetTerm = (term === '1' || term === '2' || term === '3') ? String(term) : String(cfg.activeTerm || '1');
+                        const isActiveTerm = targetTerm === String(cfg.activeTerm || '1');
+                        const huntersByGuild = App.state.systemData?.hunters || {};
+                        let scoredGuilds = 0;
+
+                        for (const list of Object.values(huntersByGuild)) {
+                            if (!Array.isArray(list)) continue;
+                            const hasScoreInGuild = list.some(h => {
+                                if (!h || h.IsAdmin) return false;
+                                if (isActiveTerm && Number(h.XP || 0) > 0) return true;
+                                const qList = this.getHunterQuestsForTerm(h, targetTerm);
+                                return Array.isArray(qList) && qList.some(cq => cq && (!cq.term || String(cq.term) === targetTerm));
+                            });
+                            if (hasScoreInGuild) scoredGuilds++;
+                        }
+                        return scoredGuilds;
+                    },
+
+                    shouldShowLeaderboard() {
+                        const visible = this.getHunterTerminalVisibleTerm();
+                        const termToCheck = (visible === '1' || visible === '2' || visible === '3')
+                            ? visible
+                            : this.getEgsConfig().activeTerm;
+                        return this.countScoredGuildsInTerm(termToCheck) >= 2;
                     },
 
                     transmuteGrade(ig) {
