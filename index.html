@@ -1,10 +1,10 @@
 <!--
 CHANGELOG:
+v1.8.6 - 2026-12-15 11:54:00 - Fix - Active Term Fallback Alignment: Added parseTermFromQuarter fallback in getEgsConfig so Hunter Terminal derives active term from current_quarter if egs_active_term is unset.
+v1.8.5 - 2026-12-15 11:48:00 - Fix - Digital Hunter License PNG Layout & Aspect Ratio: Removed overflow clipping (truncate) on hunter info line so text never cuts in half, and pre-fitted portrait (cover) and watermark (contain) images to exact container aspect ratios on an offscreen canvas before html2canvas export.
 v1.8.4 - 2026-12-15 11:38:00 - Fix - Direct Hunter Image Loading: Eliminated dependency on broken CORS proxies for displaying hunter photos and logos by loading Google Drive images directly with referrerpolicy="no-referrer" and lh3.googleusercontent.com fallback, and routed PNG export image fetches through the backend getImageBase64 endpoint.
 v1.8.3 - 2026-12-15 11:28:00 - New Feature - Conditional Leaderboard & Controlled Term Record: Hide Leaderboards tab until at least two guilds have scores in the current term, restrict Term Record to a single term only, and read the teacher-configured ht_visible_term setting from Cloud Command.
 v1.8.2 - 2026-12-15 10:55:00 - New Feature - Mobile PWA Support & Once-a-Day Install Popup: Added Web App Manifest, Apple/Android PWA meta tags, Service Worker registration, and a mobile-only once-a-day install prompt popup (Android native prompt + iOS Add-to-Home-Screen guide) with no persistent install button.
-v1.8.1 - 2026-12-15 10:45:00 - New Feature & Fix - Student Self-Registration, Password Login & Digital QR License: Added pre-approved roster registration and username/password login modal, digital Hunter License QR modal with PNG download, MY LICENSE profile shortcut, and keyboard input guard in bindKeys.
-v1.8.0 - 2026-11-23 04:43:00 - New Feature & Fix - EGS Term Performance Viewport: Added TERM RECORD tab (Term 1-3 slot scores, Initial Grade, Transmuted Term Grade, Descriptor, and Final Summary); upgraded STATUS Academic Performance & Exam Simulator to dynamic EGS weights (20/50/30 default) and DEFAULT.XLSX transmutation table.
 -->
 <!DOCTYPE html>
 <html lang="en">
@@ -678,16 +678,16 @@ v1.8.0 - 2026-11-23 04:43:00 - New Feature & Fix - EGS Term Performance Viewport
                 <div class="relative z-10 flex flex-col justify-between min-w-0 pr-2 flex-1">
                     <div>
                         <div class="text-[9px] text-gray-400 uppercase tracking-[0.2em] font-bold">Hunter License</div>
-                        <div id="ht-license-name" class="text-base sm:text-lg font-extrabold uppercase tracking-tight leading-tight mt-0.5 break-words">HUNTER NAME</div>
-                        <div id="ht-license-info" class="text-[10px] text-gray-400 font-mono mt-0.5 truncate">JOB // GUILD</div>
+                        <div id="ht-license-name" class="text-base sm:text-lg font-extrabold uppercase tracking-tight leading-snug mt-0.5 break-words">HUNTER NAME</div>
+                        <div id="ht-license-info" class="text-[10px] text-gray-400 font-mono mt-1 leading-snug break-words overflow-visible pb-0.5">JOB // GUILD</div>
                     </div>
                     <div class="flex items-end gap-2.5 mt-2">
-                        <div class="w-16 h-20 sm:w-20 sm:h-24 bg-gray-800 rounded-md overflow-hidden border border-gray-600 shrink-0">
-                            <img id="ht-license-photo" src="" alt="Hunter Photo" class="w-full h-full object-cover">
+                        <div id="ht-license-photo-box" class="w-16 h-20 sm:w-20 sm:h-24 bg-gray-800 rounded-md overflow-hidden border border-gray-600 shrink-0">
+                            <img id="ht-license-photo" src="" alt="Hunter Photo" class="w-full h-full object-cover object-top block">
                         </div>
-                        <div class="text-[9px] text-gray-500 font-mono pb-0.5">
+                        <div class="text-[9px] text-gray-500 font-mono pb-0.5 leading-snug">
                             <div>ID</div>
-                            <div id="ht-license-id" class="text-gray-300 font-bold">H-000000</div>
+                            <div id="ht-license-id" class="text-gray-300 font-bold leading-snug">H-000000</div>
                         </div>
                     </div>
                 </div>
@@ -1608,6 +1608,50 @@ v1.8.0 - 2026-11-23 04:43:00 - New Feature & Fix - EGS Term Performance Viewport
                         });
                     },
 
+                    computeFitDrawRect(srcW, srcH, targetW, targetH, mode = 'cover', containScale = 0.85) {
+                        const w = Math.max(1, Math.round(targetW));
+                        const h = Math.max(1, Math.round(targetH));
+                        if (!srcW || !srcH) return { w, h, drawX: 0, drawY: 0, drawW: w, drawH: h };
+                        const scale = mode === 'contain'
+                            ? Math.min(w / srcW, h / srcH) * containScale
+                            : Math.max(w / srcW, h / srcH);
+                        const drawW = srcW * scale;
+                        const drawH = srcH * scale;
+                        const drawX = (w - drawW) / 2;
+                        const drawY = mode === 'contain' ? (h - drawH) / 2 : (h - drawH) * 0.25;
+                        return { w, h, drawX, drawY, drawW, drawH };
+                    },
+
+                    async fitImageToBox(dataUrl, targetW, targetH, mode = 'cover', containScale = 0.85) {
+                        if (!dataUrl) return dataUrl;
+                        return await new Promise((resolve) => {
+                            const img = new Image();
+                            img.onload = () => {
+                                const rect = this.computeFitDrawRect(
+                                    img.naturalWidth || img.width,
+                                    img.naturalHeight || img.height,
+                                    targetW,
+                                    targetH,
+                                    mode,
+                                    containScale
+                                );
+                                const canvas = document.createElement('canvas');
+                                canvas.width = rect.w;
+                                canvas.height = rect.h;
+                                const ctx = canvas.getContext('2d');
+                                ctx.clearRect(0, 0, rect.w, rect.h);
+                                ctx.drawImage(img, rect.drawX, rect.drawY, rect.drawW, rect.drawH);
+                                try {
+                                    resolve(canvas.toDataURL('image/png'));
+                                } catch (e) {
+                                    resolve(dataUrl);
+                                }
+                            };
+                            img.onerror = () => resolve(dataUrl);
+                            img.src = dataUrl;
+                        });
+                    },
+
                     async downloadPng() {
                         const card = document.getElementById('ht-license-card');
                         const btn = document.getElementById('btn-license-download');
@@ -1621,19 +1665,32 @@ v1.8.0 - 2026-11-23 04:43:00 - New Feature & Fix - EGS Term Performance Viewport
                         if (btn) btn.disabled = true;
                         App.UI.showToast('Generating License PNG...');
 
-                        // Pre-inline CORS-safe Data URLs for html2canvas export
-                        let safePhotoDataUrl = DEFAULT_AVATAR_B64;
+                        const photoBox = document.getElementById('ht-license-photo-box') || document.getElementById('ht-license-photo');
+                        const photoRect = photoBox ? photoBox.getBoundingClientRect() : null;
+                        const targetPhotoW = (photoRect && photoRect.width > 0 ? photoRect.width : 80) * 3;
+                        const targetPhotoH = (photoRect && photoRect.height > 0 ? photoRect.height : 96) * 3;
+
+                        const cardRect = card.getBoundingClientRect();
+                        const targetCardW = (cardRect && cardRect.width > 0 ? cardRect.width : 380) * 3;
+                        const targetCardH = (cardRect && cardRect.height > 0 ? cardRect.height : 241) * 3;
+
+                        // Pre-inline CORS-safe Data URLs and pre-fit aspect ratios so html2canvas never squishes images
+                        let rawPhotoDataUrl = DEFAULT_AVATAR_B64;
                         if (this.currentPhotoUrl) {
                             try {
                                 const res = await this.loadImageAsDataUrl(this.currentPhotoUrl);
-                                if (res) safePhotoDataUrl = res;
+                                if (res) rawPhotoDataUrl = res;
                             } catch (e) {}
                         }
+                        const safePhotoDataUrl = await this.fitImageToBox(rawPhotoDataUrl, targetPhotoW, targetPhotoH, 'cover');
+
                         let safeWmDataUrl = '';
                         if (this.currentWatermarkUrl) {
                             try {
                                 const res = await this.loadImageAsDataUrl(this.currentWatermarkUrl);
-                                if (res) safeWmDataUrl = res;
+                                if (res) {
+                                    safeWmDataUrl = await this.fitImageToBox(res, targetCardW, targetCardH, 'contain', 0.82);
+                                }
                             } catch (e) {}
                         }
 
@@ -1644,11 +1701,19 @@ v1.8.0 - 2026-11-23 04:43:00 - New Feature & Fix - EGS Term Performance Viewport
                                 useCORS: true,
                                 allowTaint: false,
                                 onclone: (clonedDoc) => {
+                                    const infoEl = clonedDoc.getElementById('ht-license-info');
+                                    if (infoEl) {
+                                        infoEl.classList.remove('truncate');
+                                        infoEl.style.overflow = 'visible';
+                                        infoEl.style.whiteSpace = 'normal';
+                                        infoEl.style.lineHeight = '1.45';
+                                    }
                                     const p = clonedDoc.getElementById('ht-license-photo');
                                     if (p) p.src = safePhotoDataUrl;
                                     const w = clonedDoc.getElementById('ht-license-watermark');
                                     if (w) {
                                         if (safeWmDataUrl) {
+                                            w.classList.remove('p-4');
                                             w.src = safeWmDataUrl;
                                             w.classList.remove('hidden');
                                         } else {
@@ -3571,6 +3636,11 @@ v1.8.0 - 2026-11-23 04:43:00 - New Feature & Fix - EGS Term Performance Viewport
                         return Math.round((Number(n) + Number.EPSILON) * 100) / 100;
                     },
 
+                    parseTermFromQuarter(qStr) {
+                        const match = String(qStr || '').trim().match(/^(?:T|Q|TERM\s*)([1-3])\b/i);
+                        return match ? match[1] : null;
+                    },
+
                     getEgsConfig() {
                         const s = App.state.systemData?.settings || {};
                         let weights = { ww: 0.20, pt: 0.50, ex: 0.30 };
@@ -3600,7 +3670,7 @@ v1.8.0 - 2026-11-23 04:43:00 - New Feature & Fix - EGS Term Performance Viewport
                             gradeLevel: s.egs_grade_level || '',
                             sectionGrades,
                             weights,
-                            activeTerm: String(s.egs_active_term || '1')
+                            activeTerm: String(s.egs_active_term || this.parseTermFromQuarter(s.current_quarter) || '1')
                         };
                     },
 
