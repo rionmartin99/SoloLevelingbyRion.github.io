@@ -1,10 +1,10 @@
 <!--
 CHANGELOG:
+v1.8.4 - 2026-12-15 11:38:00 - Fix - Direct Hunter Image Loading: Eliminated dependency on broken CORS proxies for displaying hunter photos and logos by loading Google Drive images directly with referrerpolicy="no-referrer" and lh3.googleusercontent.com fallback, and routed PNG export image fetches through the backend getImageBase64 endpoint.
 v1.8.3 - 2026-12-15 11:28:00 - New Feature - Conditional Leaderboard & Controlled Term Record: Hide Leaderboards tab until at least two guilds have scores in the current term, restrict Term Record to a single term only, and read the teacher-configured ht_visible_term setting from Cloud Command.
 v1.8.2 - 2026-12-15 10:55:00 - New Feature - Mobile PWA Support & Once-a-Day Install Popup: Added Web App Manifest, Apple/Android PWA meta tags, Service Worker registration, and a mobile-only once-a-day install prompt popup (Android native prompt + iOS Add-to-Home-Screen guide) with no persistent install button.
 v1.8.1 - 2026-12-15 10:45:00 - New Feature & Fix - Student Self-Registration, Password Login & Digital QR License: Added pre-approved roster registration and username/password login modal, digital Hunter License QR modal with PNG download, MY LICENSE profile shortcut, and keyboard input guard in bindKeys.
 v1.8.0 - 2026-11-23 04:43:00 - New Feature & Fix - EGS Term Performance Viewport: Added TERM RECORD tab (Term 1-3 slot scores, Initial Grade, Transmuted Term Grade, Descriptor, and Final Summary); upgraded STATUS Academic Performance & Exam Simulator to dynamic EGS weights (20/50/30 default) and DEFAULT.XLSX transmutation table.
-v1.7.36 - 2026-05-28 22:30:00 - Fix - Hunter Terminal: Enable desktop scrollability on status container and filter out hunters with 0 XP from seasonal leaderboard on reset.
 -->
 <!DOCTYPE html>
 <html lang="en">
@@ -1516,6 +1516,8 @@ v1.7.36 - 2026-05-28 22:30:00 - Fix - Hunter Terminal: Enable desktop scrollabil
                 // --- DIGITAL HUNTER LICENSE & QR MODAL ---
                 License: {
                     currentHunterId: null,
+                    currentPhotoUrl: '',
+                    currentWatermarkUrl: '',
 
                     open(hunterId, options = {}) {
                         const hunter = App.Helpers.findHunter(hunterId);
@@ -1566,29 +1568,20 @@ v1.7.36 - 2026-05-28 22:30:00 - Fix - Hunter Terminal: Enable desktop scrollabil
                                 : 'Scan this QR at Hunter Terminal or VS Mode.';
                         }
 
-                        // Set safe Data URL fallback first, then load Drive image as Data URL for clean PNG export
-                        photoEl.src = DEFAULT_AVATAR_B64;
-                        if (hunter.PhotoURL) {
-                            this.loadImageAsDataUrl(App.Helpers.getDirectGdriveUrl(hunter.PhotoURL))
-                                .then(dataUrl => {
-                                    if (this.currentHunterId === hunter.ID && dataUrl) photoEl.src = dataUrl;
-                                })
-                                .catch(() => {});
-                        }
+                        // Load real Drive photo directly in UI (no third-party proxy needed)
+                        this.currentPhotoUrl = hunter.PhotoURL || '';
+                        App.Helpers.applyDirectImage(photoEl, this.currentPhotoUrl, DEFAULT_AVATAR_B64);
 
                         const guildLogoSetting = App.state.systemData?.settings?.['logo_guild_' + hunter.Guild];
+                        this.currentWatermarkUrl = guildLogoSetting || '';
                         if (wmEl) {
                             wmEl.classList.add('hidden');
                             wmEl.src = '';
                             if (guildLogoSetting) {
-                                this.loadImageAsDataUrl(App.Helpers.getDirectGdriveUrl(guildLogoSetting))
-                                    .then(dataUrl => {
-                                        if (this.currentHunterId === hunter.ID && dataUrl) {
-                                            wmEl.src = dataUrl;
-                                            wmEl.classList.remove('hidden');
-                                        }
-                                    })
-                                    .catch(() => {});
+                                wmEl.referrerPolicy = 'no-referrer';
+                                wmEl.onload = () => wmEl.classList.remove('hidden');
+                                wmEl.onerror = () => wmEl.classList.add('hidden');
+                                wmEl.src = App.Helpers.getDirectGdriveUrl(guildLogoSetting) || '';
                             }
                         }
 
@@ -1597,6 +1590,8 @@ v1.7.36 - 2026-05-28 22:30:00 - Fix - Hunter Terminal: Enable desktop scrollabil
 
                     close() {
                         this.currentHunterId = null;
+                        this.currentPhotoUrl = '';
+                        this.currentWatermarkUrl = '';
                         const overlay = document.getElementById('license-overlay');
                         if (overlay) overlay.classList.add('hidden');
                     },
@@ -1626,12 +1621,41 @@ v1.7.36 - 2026-05-28 22:30:00 - Fix - Hunter Terminal: Enable desktop scrollabil
                         if (btn) btn.disabled = true;
                         App.UI.showToast('Generating License PNG...');
 
+                        // Pre-inline CORS-safe Data URLs for html2canvas export
+                        let safePhotoDataUrl = DEFAULT_AVATAR_B64;
+                        if (this.currentPhotoUrl) {
+                            try {
+                                const res = await this.loadImageAsDataUrl(this.currentPhotoUrl);
+                                if (res) safePhotoDataUrl = res;
+                            } catch (e) {}
+                        }
+                        let safeWmDataUrl = '';
+                        if (this.currentWatermarkUrl) {
+                            try {
+                                const res = await this.loadImageAsDataUrl(this.currentWatermarkUrl);
+                                if (res) safeWmDataUrl = res;
+                            } catch (e) {}
+                        }
+
                         try {
                             const canvas = await html2canvas(card, {
                                 backgroundColor: '#111111',
                                 scale: 3,
                                 useCORS: true,
-                                allowTaint: false
+                                allowTaint: false,
+                                onclone: (clonedDoc) => {
+                                    const p = clonedDoc.getElementById('ht-license-photo');
+                                    if (p) p.src = safePhotoDataUrl;
+                                    const w = clonedDoc.getElementById('ht-license-watermark');
+                                    if (w) {
+                                        if (safeWmDataUrl) {
+                                            w.src = safeWmDataUrl;
+                                            w.classList.remove('hidden');
+                                        } else {
+                                            w.classList.add('hidden');
+                                        }
+                                    }
+                                }
                             });
                             const link = document.createElement('a');
                             link.download = `${safeName}_Hunter_License.png`;
@@ -1665,7 +1689,7 @@ v1.7.36 - 2026-05-28 22:30:00 - Fix - Hunter Terminal: Enable desktop scrollabil
                         const s = App.state.systemData.settings;
                         if (!s) return;
                         if (s.bg_terminal) document.body.style.backgroundImage = `url('${App.Helpers.getDirectGdriveUrl(s.bg_terminal)}')`;
-                        if (s.logo_main) App.els.logoContainer.innerHTML = `<img src="${App.Helpers.getDirectGdriveUrl(s.logo_main)}" class="h-24 md:h-48 w-auto object-contain drop-shadow-[0_0_15px_rgba(59,130,246,0.5)]">`;
+                        if (s.logo_main) App.els.logoContainer.innerHTML = `<img src="${App.Helpers.getDirectGdriveUrl(s.logo_main)}" referrerpolicy="no-referrer" class="h-24 md:h-48 w-auto object-contain drop-shadow-[0_0_15px_rgba(59,130,246,0.5)]">`;
                     },
 
                     renderNotifications() {
@@ -2028,22 +2052,8 @@ v1.7.36 - 2026-05-28 22:30:00 - Fix - Hunter Terminal: Enable desktop scrollabil
 
 
                     async render(hunter) {
-                        // NON-BLOCKING RENDER: Show UI immediately with placeholder, then fetch image
+                        // NON-BLOCKING RENDER: Show UI immediately, load Drive image directly via <img>
                         const defaultImg = DEFAULT_AVATAR_B64;
-
-                        // Async Image Fetch (runs in background)
-                        if (hunter.PhotoURL) {
-                            App.Helpers.fetchImageWithRetries(App.Helpers.getDirectGdriveUrl(hunter.PhotoURL))
-                                .then(blob => {
-                                    const url = URL.createObjectURL(blob);
-                                    const img = document.getElementById(`profile-img-${hunter.ID}`);
-                                    if (img) {
-                                        img.src = url;
-                                        img.classList.remove('opacity-50');
-                                    }
-                                })
-                                .catch(() => console.log("Image load failed"));
-                        }
 
                         const completedQuests = hunter.CompletedQuests || [];
                         const allQuests = App.state.systemData.quests || [];
@@ -2414,7 +2424,7 @@ v1.7.36 - 2026-05-28 22:30:00 - Fix - Hunter Terminal: Enable desktop scrollabil
                     <div class="${statsClass}" id="view-stats">
                         <div class="w-full md:w-1/3 flex flex-row md:flex-col gap-4 md:gap-0 items-center md:items-stretch">
                             <div class="w-1/3 md:w-full aspect-square bg-gray-800 rounded-xl overflow-hidden border-2 border-gray-600 shadow-[0_0_15px_rgba(0,0,0,0.5)] mb-0 md:mb-4 relative shrink-0">
-                                <img id="profile-img-${hunter.ID}" src="${defaultImg}" class="w-full h-full object-cover opacity-50 transition-opacity duration-500">
+                                <img id="profile-img-${hunter.ID}" src="${defaultImg}" referrerpolicy="no-referrer" class="w-full h-full object-cover transition-opacity duration-500">
 <button onclick="App.Profile.initPhotoUpload('${hunter.ID}')" class="absolute bottom-2 right-2 bg-black/60 hover:bg-blue-600 text-white p-2 rounded-full backdrop-blur-md border border-white/20 shadow-lg z-20 transition-all cursor-pointer group">
                                 <svg class="w-5 h-5 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"></path>
@@ -2576,6 +2586,12 @@ v1.7.36 - 2026-05-28 22:30:00 - Fix - Hunter Terminal: Enable desktop scrollabil
 
                         App.els.status.innerHTML = html;
 
+                        // Load Hunter Profile Photo directly via <img> (no third-party proxy required)
+                        const profImgEl = document.getElementById(`profile-img-${hunter.ID}`);
+                        if (profImgEl) {
+                            App.Helpers.applyDirectImage(profImgEl, hunter.PhotoURL, defaultImg);
+                        }
+
                         // Scroll Logic for Logout Trigger
                         if (App.state.isLoggedIn) {
                             const container = document.getElementById('profile-container');
@@ -2643,7 +2659,7 @@ v1.7.36 - 2026-05-28 22:30:00 - Fix - Hunter Terminal: Enable desktop scrollabil
                                         ${rank === 1 ? '🥇' : (rank === 2 ? '🥈' : (rank === 3 ? '🥉' : rank))}
                                     </div>
                                     <div class="w-10 h-10 rounded-lg overflow-hidden bg-black border border-gray-700">
-                                        <img src="${h.PhotoURL || DEFAULT_AVATAR_B64}" class="w-full h-full object-cover">
+                                        <img src="${App.Helpers.getDirectGdriveUrl(h.PhotoURL) || DEFAULT_AVATAR_B64}" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src=DEFAULT_AVATAR_B64;" class="w-full h-full object-cover">
                                     </div>
                                     <div class="flex-1">
                                         <div class="text-xs font-bold text-white uppercase tracking-tight">${h.Name} ${h.ID === currentHunterId ? '<span class="text-[8px] text-blue-400 ml-1 font-mono tracking-normal">(YOU)</span>' : ''}</div>
@@ -3951,19 +3967,94 @@ v1.7.36 - 2026-05-28 22:30:00 - Fix - Hunter Terminal: Enable desktop scrollabil
                         });
                     },
 
+                    extractGdriveId(url) {
+                        if (!url || typeof url !== 'string') return null;
+                        const match = url.match(/id=([a-zA-Z0-9_-]+)|drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)|drive\.google\.com\/open\?id=([a-zA-Z0-9_-]+)|lh3\.googleusercontent\.com\/d\/([a-zA-Z0-9_-]+)/);
+                        return match ? (match[1] || match[2] || match[3] || match[4]) : null;
+                    },
+
                     getDirectGdriveUrl(url) {
                         if (!url || typeof url !== 'string') return null;
-                        // If already a thumbnail URL, return as-is (best for embedding)
-                        if (url.includes('drive.google.com/thumbnail')) {
-                            return url;
-                        }
-                        const match = url.match(/id=([a-zA-Z0-9_-]+)|drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)|drive\.google\.com\/open\?id=([a-zA-Z0-9_-]+)/);
-                        const id = match ? (match[1] || match[2] || match[3]) : null;
-                        // Use thumbnail format for better embedding
+                        if (url.startsWith('data:')) return url;
+                        if (url.includes('drive.google.com/thumbnail')) return url;
+                        const id = this.extractGdriveId(url);
                         return id ? `https://drive.google.com/thumbnail?id=${id}&sz=w1000` : url;
                     },
+
+                    getGdriveFallbackUrl(url) {
+                        const id = this.extractGdriveId(url);
+                        return id ? `https://lh3.googleusercontent.com/d/${id}=w1000` : null;
+                    },
+
+                    applyDirectImage(imgEl, rawUrl, fallbackSrc = DEFAULT_AVATAR_B64) {
+                        if (!imgEl) return;
+                        imgEl.referrerPolicy = 'no-referrer';
+                        if (!rawUrl || rawUrl === 'undefined' || rawUrl === 'null') {
+                            imgEl.onerror = null;
+                            imgEl.src = fallbackSrc;
+                            imgEl.classList.remove('opacity-50');
+                            return;
+                        }
+                        if (rawUrl.startsWith('data:')) {
+                            imgEl.onerror = null;
+                            imgEl.src = rawUrl;
+                            imgEl.classList.remove('opacity-50');
+                            return;
+                        }
+
+                        const candidates = [];
+                        const primary = this.getDirectGdriveUrl(rawUrl);
+                        const secondary = this.getGdriveFallbackUrl(rawUrl);
+                        if (primary) candidates.push(primary);
+                        if (secondary && secondary !== primary) candidates.push(secondary);
+                        if (candidates.length === 0) candidates.push(rawUrl);
+
+                        let idx = 0;
+                        imgEl.onload = () => {
+                            imgEl.classList.remove('opacity-50');
+                            imgEl.style.opacity = '';
+                        };
+                        imgEl.onerror = () => {
+                            idx++;
+                            if (idx < candidates.length) {
+                                imgEl.src = candidates[idx];
+                            } else {
+                                imgEl.onerror = null;
+                                imgEl.src = fallbackSrc;
+                                imgEl.classList.remove('opacity-50');
+                            }
+                        };
+                        imgEl.src = candidates[0];
+                    },
+
+                    dataUrlToBlob(dataUrl) {
+                        const parts = String(dataUrl).split(',');
+                        const mimeMatch = parts[0].match(/:(.*?);/);
+                        const mime = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+                        const bin = atob(parts[1]);
+                        const arr = new Uint8Array(bin.length);
+                        for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+                        return new Blob([arr], { type: mime });
+                    },
+
                     async fetchImageWithRetries(url, attempts = 3) {
                         if (!url) throw new Error("No URL provided");
+                        if (url.startsWith('data:')) return this.dataUrlToBlob(url);
+
+                        // Prefer our own Apps Script Drive proxy (free & reliable, no third-party CORS proxy)
+                        const gdriveId = this.extractGdriveId(url);
+                        if (gdriveId) {
+                            try {
+                                const res = await fetch(`${API_URL}?op=getImageBase64&fileId=${encodeURIComponent(gdriveId)}`);
+                                if (res.ok) {
+                                    const json = await res.json();
+                                    if (json && json.status === 'success' && json.dataUrl) {
+                                        return this.dataUrlToBlob(json.dataUrl);
+                                    }
+                                }
+                            } catch (e) {}
+                        }
+
                         for (let i = 0; i < attempts; i++) {
                             try {
                                 const fetchUrl = i === 0 ? url : `${PROXIES[(i - 1) % PROXIES.length]}${encodeURIComponent(url)}`;
@@ -3978,32 +4069,12 @@ v1.7.36 - 2026-05-28 22:30:00 - Fix - Hunter Terminal: Enable desktop scrollabil
                         }
                         throw new Error(`All ${attempts} attempts to fetch the image failed.`);
                     },
+
                     async processImages(selector) {
                         const images = document.querySelectorAll(selector);
-                        // SEQUENTIAL LOADING: Prevents network flooding/hanging
                         for (const img of images) {
                             const rawUrl = img.dataset.src;
-                            if (!rawUrl || rawUrl === 'undefined' || rawUrl === 'null') continue;
-
-                            // Cache Check
-                            if (window.HTImageCache && window.HTImageCache.has(rawUrl)) {
-                                img.src = window.HTImageCache.get(rawUrl);
-                                continue;
-                            }
-
-                            if (rawUrl.startsWith('data:')) { img.src = rawUrl; continue; }
-
-                            try {
-                                const blob = await this.fetchImageWithRetries(this.getDirectGdriveUrl(rawUrl));
-                                const objUrl = URL.createObjectURL(blob);
-
-                                // Set Cache
-                                if (window.HTImageCache) window.HTImageCache.set(rawUrl, objUrl);
-
-                                img.src = objUrl;
-                            } catch (e) {
-                                img.style.opacity = 0.5;
-                            }
+                            this.applyDirectImage(img, rawUrl, DEFAULT_AVATAR_B64);
                         }
                     }
                 }
