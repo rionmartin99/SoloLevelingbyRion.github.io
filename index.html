@@ -1,10 +1,10 @@
 <!--
 CHANGELOG:
+v1.8.10 - 2026-12-15 12:56:00 - Fix - Mobile Sticker Visibility & Viewport Alignment: Moved #sticker-stage after main views at z-index 45 with direct fixed corner slots using env(safe-area-inset-bottom), added 100dvh mobile viewport height on body, defined explicit responsive CSS dimensions for .live-sticker, and cache-busted sticker URLs.
 v1.8.9 - 2026-12-15 12:44:00 - New Feature - Native 30-Frame Animated WebP Shadow Stickers: Upgraded all 7 die-cut white-outlined Solo Leveling chibi stickers from static PNGs to 30-frame transparent animated WebP sprites extracted from the user GIFs and toned CSS idle keyframes to gentle drift accents.
 v1.8.8 - 2026-12-15 12:33:00 - Fix - Strict Term Leaderboard Gating: Require at least two distinct guilds with non-admin hunters who have earned positive points (> 0) in the target term before showing Seasonal Vanguard or VS Seasonal Combat Rankings, and enforce visibility on live 15s sync.
 v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers: Added 7 custom die-cut transparent Solo Leveling chibi stickers (Sung Jin-Woo, Igris, Beru, Iron, Tank, Tusk, Kaisel) with smooth live CSS idle animations, tap-to-bounce/cycle interaction, and non-intrusive corner placement.
 v1.8.6 - 2026-12-15 11:54:00 - Fix - Active Term Fallback Alignment: Added parseTermFromQuarter fallback in getEgsConfig so Hunter Terminal derives active term from current_quarter if egs_active_term is unset.
-v1.8.5 - 2026-12-15 11:48:00 - Fix - Digital Hunter License PNG Layout & Aspect Ratio: Removed overflow clipping (truncate) on hunter info line so text never cuts in half, and pre-fitted portrait (cover) and watermark (contain) images to exact container aspect ratios on an offscreen canvas before html2canvas export.
 -->
 <!DOCTYPE html>
 <html lang="en">
@@ -56,6 +56,7 @@ v1.8.5 - 2026-12-15 11:48:00 - Fix - Digital Hunter License PNG Layout & Aspect 
             background-position: center;
             transition: background-image 1s ease-in-out;
             height: 100vh;
+            height: 100dvh;
             width: 100vw;
             -webkit-tap-highlight-color: transparent;
         }
@@ -347,12 +348,62 @@ v1.8.5 - 2026-12-15 11:48:00 - Fix - Digital Hunter License PNG Layout & Aspect 
         }
 
         /* Animated Decorative Shadow Stickers */
+        #sticker-stage {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100vh;
+            height: 100dvh;
+            z-index: 45;
+            pointer-events: none;
+            overflow: visible;
+        }
+
+        .sticker-slot {
+            position: fixed;
+            bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+            z-index: 45;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            pointer-events: none;
+            transform: translateZ(0);
+        }
+
+        .sticker-slot-left { left: 8px; }
+        .sticker-slot-right { right: 8px; }
+
+        @media (min-width: 768px) {
+            .sticker-slot { bottom: 20px; }
+            .sticker-slot-left { left: 20px; }
+            .sticker-slot-right { right: 20px; }
+        }
+
         .live-sticker {
+            display: block;
+            height: 80px;
+            width: auto;
+            max-width: 96px;
+            object-fit: contain;
+            pointer-events: auto;
+            cursor: pointer;
             user-select: none;
             -webkit-user-drag: none;
-            filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.65)) drop-shadow(0 0 8px rgba(59, 130, 246, 0.25));
+            filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.72)) drop-shadow(0 0 10px rgba(59, 130, 246, 0.35));
             transition: opacity 0.35s ease, transform 0.25s ease;
             will-change: transform;
+        }
+
+        @media (min-width: 640px) {
+            .live-sticker { height: 96px; max-width: 112px; }
+        }
+
+        @media (min-width: 768px) {
+            .live-sticker { height: 112px; max-width: 132px; }
+        }
+
+        @media (min-width: 1024px) {
+            .live-sticker { height: 124px; max-width: 146px; }
         }
 
         .live-sticker:hover {
@@ -416,22 +467,6 @@ v1.8.5 - 2026-12-15 11:48:00 - Fix - Digital Hunter License PNG Layout & Aspect 
 
     <!-- Dark overlay to ensure text readability -->
     <div class="absolute inset-0 bg-black/50 z-0"></div>
-
-    <!-- Decorative Live Shadow Stickers (Non-blocking Corners) -->
-    <div id="sticker-stage" class="pointer-events-none fixed inset-0 z-20 overflow-hidden safe-bottom">
-        <div class="absolute bottom-3 left-3 md:bottom-5 md:left-5 flex flex-col items-center">
-            <span id="sticker-tag-left" class="opacity-0 transition-opacity duration-300 text-[9px] font-mono uppercase tracking-widest bg-black/80 text-cyan-300 border border-cyan-500/40 px-2 py-0.5 rounded-full mb-1 pointer-events-none whitespace-nowrap"></span>
-            <img id="sticker-img-left" src="" alt="" title="Tap to switch sticker"
-                onclick="App.Stickers.onTap('left')"
-                class="live-sticker pointer-events-auto cursor-pointer h-16 w-auto sm:h-20 md:h-24 lg:h-28 object-contain opacity-0">
-        </div>
-        <div class="absolute bottom-3 right-3 md:bottom-5 md:right-5 flex flex-col items-center">
-            <span id="sticker-tag-right" class="opacity-0 transition-opacity duration-300 text-[9px] font-mono uppercase tracking-widest bg-black/80 text-cyan-300 border border-cyan-500/40 px-2 py-0.5 rounded-full mb-1 pointer-events-none whitespace-nowrap"></span>
-            <img id="sticker-img-right" src="" alt="" title="Tap to switch sticker"
-                onclick="App.Stickers.onTap('right')"
-                class="live-sticker pointer-events-auto cursor-pointer h-16 w-auto sm:h-20 md:h-24 lg:h-28 object-contain opacity-0">
-        </div>
-    </div>
 
     <!-- Standby / Main Menu -->
     <div id="standby"
@@ -861,6 +896,22 @@ v1.8.5 - 2026-12-15 11:48:00 - Fix - Digital Hunter License PNG Layout & Aspect 
     <div id="vs-interface"
         class="hidden absolute inset-0 z-20 flex flex-col items-center justify-center bg-black/80 backdrop-blur-sm overflow-hidden pb-16">
         <!-- VS Content Injected Here -->
+    </div>
+
+    <!-- Decorative Live Shadow Stickers (Non-blocking Corners) -->
+    <div id="sticker-stage">
+        <div class="sticker-slot sticker-slot-left">
+            <span id="sticker-tag-left" class="opacity-0 transition-opacity duration-300 text-[9px] font-mono uppercase tracking-widest bg-black/80 text-cyan-300 border border-cyan-500/40 px-2 py-0.5 rounded-full mb-1 pointer-events-none whitespace-nowrap"></span>
+            <img id="sticker-img-left" src="" alt="" title="Tap to switch sticker"
+                onclick="App.Stickers.onTap('left')"
+                class="live-sticker">
+        </div>
+        <div class="sticker-slot sticker-slot-right">
+            <span id="sticker-tag-right" class="opacity-0 transition-opacity duration-300 text-[9px] font-mono uppercase tracking-widest bg-black/80 text-cyan-300 border border-cyan-500/40 px-2 py-0.5 rounded-full mb-1 pointer-events-none whitespace-nowrap"></span>
+            <img id="sticker-img-right" src="" alt="" title="Tap to switch sticker"
+                onclick="App.Stickers.onTap('right')"
+                class="live-sticker">
+        </div>
     </div>
 
     <!-- Notification Toast -->
@@ -1397,13 +1448,13 @@ v1.8.5 - 2026-12-15 11:48:00 - Fix - Digital Hunter License PNG Layout & Aspect 
                 // --- ANIMATED DECORATIVE STICKERS ---
                 Stickers: {
                     LIST: [
-                        { id: 'jinwoo', name: 'Sung Jin-Woo', src: './stickers/jinwoo.webp', anim: 'anim-sticker-wave' },
-                        { id: 'igris',  name: 'Igris',        src: './stickers/igris.webp',  anim: 'anim-sticker-float' },
-                        { id: 'beru',   name: 'Beru',         src: './stickers/beru.webp',   anim: 'anim-sticker-hover' },
-                        { id: 'iron',   name: 'Iron',         src: './stickers/iron.webp',   anim: 'anim-sticker-bounce' },
-                        { id: 'tank',   name: 'Tank',         src: './stickers/tank.webp',   anim: 'anim-sticker-squish' },
-                        { id: 'tusk',   name: 'Tusk',         src: './stickers/tusk.webp',   anim: 'anim-sticker-levitate' },
-                        { id: 'kaisel', name: 'Kaisel',       src: './stickers/kaisel.webp', anim: 'anim-sticker-fly' }
+                        { id: 'jinwoo', name: 'Sung Jin-Woo', src: './stickers/jinwoo.webp?v=1.8.10', anim: 'anim-sticker-wave' },
+                        { id: 'igris',  name: 'Igris',        src: './stickers/igris.webp?v=1.8.10',  anim: 'anim-sticker-float' },
+                        { id: 'beru',   name: 'Beru',         src: './stickers/beru.webp?v=1.8.10',   anim: 'anim-sticker-hover' },
+                        { id: 'iron',   name: 'Iron',         src: './stickers/iron.webp?v=1.8.10',   anim: 'anim-sticker-bounce' },
+                        { id: 'tank',   name: 'Tank',         src: './stickers/tank.webp?v=1.8.10',   anim: 'anim-sticker-squish' },
+                        { id: 'tusk',   name: 'Tusk',         src: './stickers/tusk.webp?v=1.8.10',   anim: 'anim-sticker-levitate' },
+                        { id: 'kaisel', name: 'Kaisel',       src: './stickers/kaisel.webp?v=1.8.10', anim: 'anim-sticker-fly' }
                     ],
                     slots: { left: 0, right: 1 },
                     tagTimers: { left: null, right: null },
@@ -1429,9 +1480,10 @@ v1.8.5 - 2026-12-15 11:48:00 - Fix - Digital Hunter License PNG Layout & Aspect 
                         if (!img) return;
                         const item = this.LIST[this.slots[side] % this.LIST.length];
                         img.alt = item.name;
-                        img.className = `live-sticker pointer-events-auto cursor-pointer h-16 w-auto sm:h-20 md:h-24 lg:h-28 object-contain ${item.anim}`;
+                        img.className = `live-sticker ${item.anim}`;
+                        img.onerror = () => { console.warn('Sticker failed to load:', item.src); };
                         img.src = item.src;
-                        img.style.opacity = '0.92';
+                        img.style.opacity = '0.95';
 
                         if (showTag) {
                             const tag = document.getElementById(`sticker-tag-${side}`);

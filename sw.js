@@ -1,9 +1,10 @@
 /*
 CHANGELOG:
+v1.0.1 - 2026-12-15 12:56:00 - Fix - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v1.8.10 so mobile browsers and installed PWAs refresh Hunter Terminal shell and animated sticker assets cleanly.
 v1.0.0 - 2026-12-15 10:55:00 - New Feature - Initial Hunter Terminal PWA Service Worker: Added resilient shell caching and network-first navigation while bypassing Google Apps Script and proxy API requests.
 */
 
-const CACHE_NAME = 'hunter-terminal-shell-v1.8.2';
+const CACHE_NAME = 'hunter-terminal-shell-v1.8.10';
 const PRECACHE_URLS = [
     './',
     './manifest.json',
