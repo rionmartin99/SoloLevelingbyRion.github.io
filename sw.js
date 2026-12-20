@@ -1,12 +1,13 @@
 /*
 CHANGELOG:
+v1.0.4 - 2026-12-21 - Fix - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v1.8.13 for mobile headroom/footroom layout fix.
 v1.0.3 - 2026-12-20 - Fix - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v1.8.12 for VS Mode self-registration button update.
 v1.0.2 - 2026-12-15 13:03:00 - Fix - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v1.8.11 for strict prior-term XP carryover leaderboard fix.
 v1.0.1 - 2026-12-15 12:56:00 - Fix - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v1.8.10 so mobile browsers and installed PWAs refresh Hunter Terminal shell and animated sticker assets cleanly.
 v1.0.0 - 2026-12-15 10:55:00 - New Feature - Initial Hunter Terminal PWA Service Worker: Added resilient shell caching and network-first navigation while bypassing Google Apps Script and proxy API requests.
 */
 
-const CACHE_NAME = 'hunter-terminal-shell-v1.8.12';
+const CACHE_NAME = 'hunter-terminal-shell-v1.8.13';
 const PRECACHE_URLS = [
     './',
     './manifest.json',
