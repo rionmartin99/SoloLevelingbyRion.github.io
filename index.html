@@ -1,5 +1,6 @@
 <!--
 CHANGELOG:
+v1.8.12 - 2026-12-20 - New Feature - VS Mode Self-Registration Button: Added one-tap "+ ADD MYSELF" buttons in both Red/Blue VS Mode team panels and the VS QR scanner overlay so logged-in hunters can add themselves to a match without scanning their own QR code.
 v1.8.11 - 2026-12-15 13:03:00 - Fix - Ignore Prior-Term XP Carryover in Term Leaderboard Gating: Prevented un-reset prior-term bonus/combat XP in the XP column from unlocking a new term's leaderboard when unarchived other-term CompletedQuests exist; added final_xp support and legacy Term 1 default resolution.
 v1.8.10 - 2026-12-15 12:56:00 - Fix - Mobile Sticker Visibility & Viewport Alignment: Moved #sticker-stage after main views at z-index 45 with direct fixed corner slots using env(safe-area-inset-bottom), added 100dvh mobile viewport height on body, defined explicit responsive CSS dimensions for .live-sticker, and cache-busted sticker URLs.
 v1.8.9 - 2026-12-15 12:44:00 - New Feature - Native 30-Frame Animated WebP Shadow Stickers: Upgraded all 7 die-cut white-outlined Solo Leveling chibi stickers from static PNGs to 30-frame transparent animated WebP sprites extracted from the user GIFs and toned CSS idle keyframes to gentle drift accents.
@@ -554,6 +555,11 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
             <div class="text-xs text-blue-500 font-mono typing-effect">Looking for Hunter Signature...</div>
         </div>
 
+        <button id="btn-scan-add-self" type="button"
+            class="hidden mt-6 text-cyan-300 hover:text-white hover:bg-cyan-600/80 bg-cyan-950/60 font-bold uppercase tracking-widest border border-cyan-500 px-6 py-2.5 rounded-sm transition-all text-xs md:text-sm cursor-pointer relative z-50">
+            + ADD MYSELF
+        </button>
+
         <button id="btn-terminate-scan"
             class="mt-8 text-red-500 hover:text-white hover:bg-red-600 font-bold uppercase tracking-widest border border-red-500 px-8 py-2 rounded-sm transition-all text-sm cursor-pointer relative z-50">
             TERMINATE CONNECTION
@@ -1059,6 +1065,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                     btnInterface: document.getElementById('btn-system-interface'),
                     btnVsMode: document.getElementById('btn-vs-mode'),
                     btnTerminateScan: document.getElementById('btn-terminate-scan'),
+                    btnScanAddSelf: document.getElementById('btn-scan-add-self'),
 
                     // UI Components
                     scannerTitle: document.getElementById('scanner-title'),
@@ -1125,6 +1132,16 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                     document.getElementById('btn-hunter-register').onclick = () => App.Auth.open('register');
                     document.getElementById('btn-vs-mode').onclick = () => App.VS.enterMode();
                     this.els.btnTerminateScan.addEventListener('click', () => this.Scanner.stop());
+                    if (this.els.btnScanAddSelf) {
+                        this.els.btnScanAddSelf.addEventListener('click', () => {
+                            const ctx = this.state.scanContext;
+                            const slot = this.state.vs.activeSlot;
+                            const team = slot ? slot.team : (ctx === 'vs_red' ? 'red' : 'blue');
+                            const idx = slot ? slot.index : null;
+                            this.Scanner.stop();
+                            this.VS.addSelf(team, idx);
+                        });
+                    }
                 },
 
                 bindKeys() {
@@ -2156,6 +2173,21 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                             title.innerText = "SYSTEM PROCESSING";
                         }
 
+                        const addSelfBtn = App.els.btnScanAddSelf;
+                        if (addSelfBtn) {
+                            const isVsScan = (context === 'vs_red' || context === 'vs_blue');
+                            const selfHunter = isVsScan ? App.VS.getSelfHunter() : null;
+                            if (isVsScan && selfHunter && !App.VS.isHunterRegistered(selfHunter.ID)) {
+                                const teamColor = context === 'vs_red'
+                                    ? 'text-red-300 hover:text-white hover:bg-red-600/80 bg-red-950/60 border-red-500'
+                                    : 'text-blue-300 hover:text-white hover:bg-blue-600/80 bg-blue-950/60 border-blue-500';
+                                addSelfBtn.className = `mt-6 font-bold uppercase tracking-widest border px-6 py-2.5 rounded-sm transition-all text-xs md:text-sm cursor-pointer relative z-50 ${teamColor}`;
+                                addSelfBtn.textContent = `+ ADD MYSELF (${selfHunter.Name})`;
+                            } else {
+                                addSelfBtn.classList.add('hidden');
+                            }
+                        }
+
                         if (App.state.html5QrCode) {
                             try { App.state.html5QrCode.clear(); } catch (e) { }
                         }
@@ -2188,6 +2220,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         }
 
                         App.els.scannerOverlay.classList.add('hidden');
+                        if (App.els.btnScanAddSelf) App.els.btnScanAddSelf.classList.add('hidden');
                         if (App.Stickers && !App.state.vs.active) App.Stickers.setVisible(true);
                     },
 
@@ -2273,6 +2306,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                     logout() {
                         localStorage.removeItem('hunter_id');
                         App.state.isLoggedIn = false;
+                        App.state.currentHunterId = null;
                         App.UI.showToast("LOGGED OUT");
                         App.els.status.innerHTML = ''; // Clear sensitive data
                         this.close();
@@ -3553,6 +3587,40 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         this.renderRegistration();
                     },
 
+                    getSelfHunter() {
+                        const selfId = (App.state.isLoggedIn && App.state.currentHunterId)
+                            ? App.state.currentHunterId
+                            : localStorage.getItem('hunter_id');
+                        if (!selfId) return null;
+                        return App.Helpers.findHunter(selfId) || null;
+                    },
+
+                    isHunterRegistered(id) {
+                        const target = String(id).trim();
+                        const inRed = App.state.vs.redTeam.some(h => h && String(h.id) === target);
+                        const inBlue = App.state.vs.blueTeam.some(h => h && String(h.id) === target);
+                        return inRed || inBlue;
+                    },
+
+                    addSelf(team, slotIndex = null) {
+                        const selfHunter = this.getSelfHunter();
+                        if (!selfHunter) {
+                            return App.UI.showToast("Please log in to Hunter Interface first.", true);
+                        }
+                        if (this.isHunterRegistered(selfHunter.ID)) {
+                            return App.UI.showToast("You are already registered in this match.", true);
+                        }
+                        const teamArr = team === 'red' ? App.state.vs.redTeam : App.state.vs.blueTeam;
+                        let targetIdx = (slotIndex !== null && slotIndex >= 0 && slotIndex < teamArr.length && teamArr[slotIndex] === null)
+                            ? slotIndex
+                            : teamArr.findIndex(h => h === null);
+                        if (targetIdx === -1) {
+                            return App.UI.showToast(`${team === 'red' ? 'Red' : 'Blue'} Team is already full.`, true);
+                        }
+                        App.state.vs.activeSlot = { team, index: targetIdx };
+                        this.processScan(selfHunter.ID, team === 'red' ? 'vs_red' : 'vs_blue');
+                    },
+
                     renderRegistration() {
                         const ui = App.els.vsInterface;
                         const minReq = App.state.vs.format;
@@ -3567,9 +3635,15 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         const canStart = redFilled && blueFilled && redTotal >= minReq && blueTotal >= minReq;
                         App.state.vs.pool = redTotal + blueTotal;
 
+                        const selfHunter = this.getSelfHunter();
+                        const selfRegistered = selfHunter ? this.isHunterRegistered(selfHunter.ID) : false;
+                        const redHasOpen = App.state.vs.redTeam.some(h => h === null);
+                        const blueHasOpen = App.state.vs.blueTeam.some(h => h === null);
+                        const safeSelfName = selfHunter ? String(selfHunter.Name).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;') : '';
+
                         const renderSlot = (team, idx, data, context) => {
                             if (!data) {
-                                return `<div onclick="App.Scanner.start('${context}'); App.state.vs.activeSlot={team:'${team}', index:${idx}};" 
+                                return `<div onclick="App.state.vs.activeSlot={team:'${team}', index:${idx}}; App.Scanner.start('${context}');" 
                                 class="h-14 md:h-24 bg-gray-900/50 border-2 border-dashed border-gray-700 hover:border-${team === 'red' ? 'red' : 'blue'}-500 rounded-lg flex flex-col items-center justify-center cursor-pointer group transition-all">
                                 <div class="text-xl md:text-2xl text-gray-600 group-hover:text-white">+</div>
                             </div>`;
@@ -3577,7 +3651,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                             return `<div class="h-14 md:h-24 bg-gray-800 border-l-4 border-${team === 'red' ? 'red' : 'blue'}-500 rounded-r-lg p-2 md:p-3 flex justify-between items-center relative overflow-hidden group">
                                 <button onclick="App.VS.removeHunter('${team}', ${idx})" class="absolute top-0 right-0 text-gray-600 hover:text-red-500 text-lg font-bold z-10 p-2 leading-none">&times;</button>
                                 <div>
-                                    <div class="font-bold text-white leading-none text-xs md:text-base">${data.name}</div>
+                                    <div class="font-bold text-white leading-none text-xs md:text-base">${data.name} ${(selfHunter && String(data.id) === String(selfHunter.ID)) ? '<span class="text-[9px] text-cyan-400 font-mono ml-1">(YOU)</span>' : ''}</div>
                                     <div class="text-[10px] text-gray-400 mt-0.5 md:mt-1">AP: <span class="text-white font-bold">${data.stake}</span></div>
                                 </div>
                             </div>`;
@@ -3586,6 +3660,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         ui.innerHTML = `
                 <div class="fixed inset-0 z-50 bg-black flex flex-col p-2 md:p-4 pb-20 md:pb-4 safe-bottom">
                     <h1 class="shrink-0 text-xl md:text-3xl font-black text-center cinzel text-gray-400 mb-2 md:mb-6">REGISTRATION <span class="text-blue-500">${App.state.vs.format}v${App.state.vs.format}</span></h1>
+                    ${!selfHunter ? `<div class="shrink-0 text-center text-[10px] md:text-xs text-gray-500 font-mono mb-2">Tip: Log in via Hunter Interface to add yourself with one tap instead of scanning QR.</div>` : ''}
                     
                     <div class="flex-grow flex flex-col md:flex-row gap-2 md:gap-8 overflow-hidden min-h-0">
                         <div class="flex-1 bg-red-950/20 border border-red-900/50 rounded-xl p-2 md:p-6 relative flex flex-col min-h-0">
@@ -3593,6 +3668,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                                 <div class="text-red-500 font-bold text-xs tracking-widest">RED TEAM</div>
                                 <div class="${redTotal >= minReq ? 'text-green-400' : 'text-red-500'} font-bold text-xs">TOTAL: ${redTotal} / ${minReq} AP</div>
                             </div>
+                            ${(selfHunter && !selfRegistered && redHasOpen) ? `<button type="button" onclick="App.VS.addSelf('red')" class="shrink-0 mb-2 w-full py-2 px-3 rounded border border-red-500/70 bg-red-900/40 hover:bg-red-700/60 text-red-200 hover:text-white text-[10px] md:text-xs font-bold uppercase tracking-wider transition-all truncate">+ ADD MYSELF (${safeSelfName})</button>` : ''}
                             <div class="overflow-y-auto custom-scroll flex-grow pr-1 space-y-2">
                                 ${App.state.vs.redTeam.map((h, i) => renderSlot('red', i, h, 'vs_red')).join('')}
                             </div>
@@ -3603,6 +3679,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                                 <div class="text-blue-500 font-bold text-xs tracking-widest">BLUE TEAM</div>
                                 <div class="${blueTotal >= minReq ? 'text-green-400' : 'text-red-500'} font-bold text-xs">TOTAL: ${blueTotal} / ${minReq} AP</div>
                             </div>
+                            ${(selfHunter && !selfRegistered && blueHasOpen) ? `<button type="button" onclick="App.VS.addSelf('blue')" class="shrink-0 mb-2 w-full py-2 px-3 rounded border border-blue-500/70 bg-blue-900/40 hover:bg-blue-700/60 text-blue-200 hover:text-white text-[10px] md:text-xs font-bold uppercase tracking-wider transition-all truncate">+ ADD MYSELF (${safeSelfName})</button>` : ''}
                             <div class="overflow-y-auto custom-scroll flex-grow pr-1 space-y-2">
                                 ${App.state.vs.blueTeam.map((h, i) => renderSlot('blue', i, h, 'vs_blue')).join('')}
                             </div>
@@ -3630,9 +3707,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         const hunter = App.Helpers.findHunter(id);
                         if (!hunter) return App.UI.showToast("Hunter not found.", true);
 
-                        const isRed = App.state.vs.redTeam.some(h => h && h.id === id);
-                        const isBlue = App.state.vs.blueTeam.some(h => h && h.id === id);
-                        if (isRed || isBlue) return App.UI.showToast("Hunter already registered.", true);
+                        if (this.isHunterRegistered(id)) return App.UI.showToast("Hunter already registered.", true);
 
                         // Prepare and show AP Input Overlay (Renamed from SP)
                         App.state.vs.pendingScan = { hunter, context };
