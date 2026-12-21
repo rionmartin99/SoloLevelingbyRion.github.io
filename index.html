@@ -1,5 +1,6 @@
 <!--
 CHANGELOG:
+v2.1.7 - 2026-12-21 - New Feature - Post-Duel Turn-by-Turn Log, Rematch Button & Shield Pill Feedback: Added full chronological Turn-by-Turn battle review and instant Rematch button on the Duel results screen, plus clearer visual feedback when Shadow Shield is armed.
 v2.1.6 - 2026-12-21 - UX Update - Forfeit Icon Button & Confirmation Modal: Replaced the bottom 'Forfeit Duel' text link with a small icon-only flag SVG button on the top-right side of the Duel Arena header and added a penalty-aware confirmation modal before forfeiting.
 v2.1.5 - 2026-12-21 - Fix & UX Update - Live Duel Invite Notifications/Countdown & Single-Pet Skill Preview: Added live countdown timers for challenger waiting screen & incoming challenge banner, immediate & visibility-aware polling, stale-session auth notice, z-[93] invite popup with vibration/toast, auto-expiry handling, and made the chosen pet's Weekly Shadow Skill readable (locked until C-Rank) in the picker, Pet Card, (?) popup, and Guidebook Skills tab without revealing other pets' skills.
 v2.1.4 - 2026-12-21 - UX Fix - Edgemost Exit Swipe Prompt Sync: Edgemost inward swipes (left/right <=28px edge) now trigger 'Swipe again from edge to exit'; swiping again only exits while that prompt is visibly active, and otherwise simply shows the prompt again without exiting.
@@ -3651,7 +3652,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
 
                                 <!-- Timing Mini-game / Action controls -->
                                 <div id="duel-action-zone">
-                                    ${me.shields > 0 ? `<label class="flex items-center justify-center gap-2 text-[10px] font-mono text-cyan-200 mb-2 cursor-pointer"><input id="duel-shield-check" type="checkbox" ${this.useShield?'checked':''} onchange="App.PetDuel.useShield=this.checked" class="accent-cyan-400"> Spend 1 Shield vs Heavy/Ult (-70% DMG)</label>` : ''}
+                                    ${me.shields > 0 ? `<label id="duel-shield-label" class="flex items-center justify-center gap-2 text-[10px] font-mono mb-2 py-1.5 px-3 rounded border transition-all cursor-pointer select-none ${this.useShield ? 'bg-cyan-900/70 border-cyan-300 text-white shadow-[0_0_12px_rgba(0,212,255,0.35)]' : 'bg-gray-900/70 border-gray-700 text-cyan-200'}"><input id="duel-shield-check" type="checkbox" ${this.useShield?'checked':''} onchange="App.PetDuel.toggleShield(this.checked)" class="accent-cyan-400 w-3.5 h-3.5"><span id="duel-shield-text">${this.useShield ? '🛡️ SHIELD ARMED vs Heavy/Ult (-70% DMG)' : `🛡️ Arm Shield vs Heavy/Ult (-70% DMG) · ${me.shields} left`}</span></label>` : ''}
                                     <div id="duel-turn-status" class="text-[10px] font-mono text-center text-gray-400 mb-2">${locked ? 'Move locked! Waiting for opponent...' : 'Pick your move secretly:'}</div>
                                     <div class="grid grid-cols-2 gap-2">${moveBtns}</div>
                                 </div>
@@ -3727,6 +3728,52 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         }
                     },
 
+                    toggleShield(checked) {
+                        this.useShield = Boolean(checked);
+                        const lbl = document.getElementById('duel-shield-label');
+                        const txt = document.getElementById('duel-shield-text');
+                        const hid = this.getSelfId();
+                        const me = (this.match && this.match.p1 && this.match.p2)
+                            ? (String(this.match.p1.hunterId).toLowerCase() === String(hid).toLowerCase() ? this.match.p1 : this.match.p2)
+                            : null;
+                        const left = me ? me.shields : 0;
+                        if (lbl) {
+                            lbl.className = `flex items-center justify-center gap-2 text-[10px] font-mono mb-2 py-1.5 px-3 rounded border transition-all cursor-pointer select-none ${this.useShield ? 'bg-cyan-900/70 border-cyan-300 text-white shadow-[0_0_12px_rgba(0,212,255,0.35)]' : 'bg-gray-900/70 border-gray-700 text-cyan-200'}`;
+                        }
+                        if (txt) {
+                            txt.textContent = this.useShield
+                                ? '🛡️ SHIELD ARMED vs Heavy/Ult (-70% DMG)'
+                                : `🛡️ Arm Shield vs Heavy/Ult (-70% DMG) · ${left} left`;
+                        }
+                    },
+
+                    async rematch(oppId, mode) {
+                        if (this.busy) return;
+                        if (!oppId) return this.openLobby('');
+                        this.mode = mode === 'ranked' ? 'ranked' : 'friendly';
+                        this.match = null;
+                        this._finishedMatchId = '';
+                        this.lastRenderedTurn = 0;
+                        this.useShield = false;
+                        const fromId = this.getSelfId();
+                        this.busy = true;
+                        try {
+                            const res = await App.API.postAction('petDuelInvite', { fromId, toId: oppId, mode: this.mode });
+                            if (res.status !== 'success') {
+                                App.UI.showToast(res.message || 'Could not send rematch.', true);
+                                return this.openLobby(oppId);
+                            }
+                            this.match = { matchId: res.matchId, status: 'pending', mode: this.mode, equalized: res.invite.equalized, invite: res.invite };
+                            if (res.rewardNotice) App.UI.showToast(res.rewardNotice, false);
+                            this.renderWaiting(res.invite, res.serverNow);
+                            this.startFastPoll();
+                        } catch (e) {
+                            App.UI.showToast(e.message || 'Connection error.', true);
+                        } finally {
+                            this.busy = false;
+                        }
+                    },
+
                     renderFinished(m) {
                         this.showOverlay();
                         if (this.countdownTimer) { clearInterval(this.countdownTimer); this.countdownTimer = null; }
@@ -3753,12 +3800,45 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                                 }
                             }
                         }
+                        const isP1 = m.p1 && String(m.p1.hunterId).toLowerCase() === String(hid).toLowerCase();
+                        const oppObj = m.p1 && m.p2 ? (isP1 ? m.p2 : m.p1) : null;
+                        const oppId = oppObj ? String(oppObj.hunterId || '') : '';
+                        const safeOppId = App.Helpers.escHtml(oppId).replace(/'/g, '&#39;');
+                        let battleLogHtml = '';
+                        if (Array.isArray(m.rounds) && m.rounds.length > 0) {
+                            battleLogHtml = m.rounds.map(r => {
+                                const myMove = isP1 ? r.p1Move : r.p2Move;
+                                const opMove = isP1 ? r.p2Move : r.p1Move;
+                                const myHp = isP1 ? r.p1Hp : r.p2Hp;
+                                const opHp = isP1 ? r.p2Hp : r.p1Hp;
+                                const evHtml = (r.events || []).map(ev => {
+                                    const cls = ev.type === 'hit' ? 'text-amber-200' : (ev.type === 'def' ? 'text-emerald-300' : (ev.type === 'dot' ? 'text-orange-300' : 'text-gray-400'));
+                                    const isShielded = Array.isArray(ev.tags) && ev.tags.includes('SHIELDED!');
+                                    return `<div class="text-[9px] leading-snug ${isShielded ? 'text-cyan-200 font-bold' : cls}">• ${App.Helpers.escHtml(ev.text || '')}</div>`;
+                                }).join('');
+                                return `<div class="bg-gray-950/80 border border-gray-800 rounded p-2 text-left">
+                                    <div class="flex items-center justify-between gap-2 text-[9px] font-mono mb-1">
+                                        <span class="text-cyan-300 font-bold">TURN ${r.turn}</span>
+                                        <span class="text-gray-400 truncate">${App.Helpers.escHtml(myMove || '')} vs ${App.Helpers.escHtml(opMove || '')}</span>
+                                        <span class="text-gray-300 shrink-0">${myHp}–${opHp} HP</span>
+                                    </div>
+                                    <div class="space-y-0.5">${evHtml}</div>
+                                </div>`;
+                            }).join('');
+                        } else if (Array.isArray(m.log) && m.log.length > 0) {
+                            battleLogHtml = m.log.slice().reverse().map(line =>
+                                `<div class="text-[9px] font-mono text-gray-300 text-left">• ${App.Helpers.escHtml(line)}</div>`
+                            ).join('');
+                        } else {
+                            battleLogHtml = '<div class="text-[10px] text-gray-500 italic">No turns recorded.</div>';
+                        }
+
                         const c = document.getElementById('pet-duel-content');
                         c.innerHTML = `
-                            <div class="system-panel rounded-sm p-6 text-center">
+                            <div class="system-panel rounded-sm p-4 sm:p-6 text-center">
                                 <div class="system-header-box justify-center"><span class="system-bang-icon">!</span><span class="system-header-label text-xs">${draw ? 'Draw!' : won ? 'Victory!' : 'Defeat'}</span></div>
-                                <div class="text-sm font-bold text-white mt-3">${App.Helpers.escHtml(m.endReason || '')}</div>
-                                <div class="bg-black/60 border border-gray-800 rounded p-3 my-4 text-xs font-mono space-y-1">
+                                <div class="text-sm font-bold text-white mt-2">${App.Helpers.escHtml(m.endReason || '')}</div>
+                                <div class="bg-black/60 border border-gray-800 rounded p-3 my-3 text-xs font-mono space-y-1">
                                     <div>Pet XP Earned: <span class="text-emerald-400 font-bold">+${rw.xpGain || 0} XP</span></div>
                                     ${m.mode === 'ranked' ? `<div>Ranked Duel Pts: <span class="${(rw.ptsDelta||0)>=0?'text-cyan-300':'text-red-400'} font-bold">${(rw.ptsDelta||0)>=0?'+':''}${rw.ptsDelta || 0} PTS</span></div>` : ''}
                                     ${rw.hunterXpGain > 0 ? `<div class="text-yellow-300 font-bold">★ 1st Ranked Win Today: +${rw.hunterXpGain} Hunter XP!</div>` : ''}
@@ -3766,9 +3846,22 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                                     ${rw.note ? `<div class="text-[10px] text-amber-300">${App.Helpers.escHtml(rw.note)}</div>` : ''}
                                     ${rw.rankUp ? `<div class="text-fuchsia-300 font-bold">★ Pet Evolved to ${rw.newRank}-Rank!</div>` : ''}
                                 </div>
-                                <button type="button" onclick="App.PetDuel.match=null; App.PetDuel.hideOverlay(); const h=App.Helpers.findHunter(App.PetDuel.getSelfId()); if(h) App.Profile.render(h);" class="w-full py-2.5 bg-cyan-600 hover:bg-cyan-500 text-white font-black text-xs uppercase tracking-widest rounded cursor-pointer">
-                                    Return
-                                </button>
+
+                                <div class="text-left mb-3">
+                                    <div class="text-[10px] font-mono uppercase tracking-widest text-cyan-300 font-bold mb-1.5">📜 Turn-by-Turn Battle Log</div>
+                                    <div data-no-swipe class="max-h-48 sm:max-h-60 overflow-y-auto custom-scroll space-y-1.5 bg-black/50 border border-gray-800 rounded p-2">
+                                        ${battleLogHtml}
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-2 gap-2">
+                                    <button type="button" onclick="App.PetDuel.rematch('${safeOppId}','${m.mode === 'ranked' ? 'ranked' : 'friendly'}')" class="py-2.5 bg-fuchsia-700 hover:bg-fuchsia-600 text-white font-black text-xs uppercase tracking-widest rounded border border-fuchsia-400/60 cursor-pointer">
+                                        Rematch
+                                    </button>
+                                    <button type="button" onclick="App.PetDuel.match=null; App.PetDuel._finishedMatchId=''; App.PetDuel.hideOverlay(); const h=App.Helpers.findHunter(App.PetDuel.getSelfId()); if(h) App.Profile.render(h);" class="py-2.5 bg-cyan-600 hover:bg-cyan-500 text-white font-black text-xs uppercase tracking-widest rounded cursor-pointer">
+                                        Return
+                                    </button>
+                                </div>
                             </div>
                         `;
                     },
