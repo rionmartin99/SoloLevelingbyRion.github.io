@@ -1,5 +1,6 @@
 <!--
 CHANGELOG:
+v2.1.1 - 2026-12-21 - New Feature - Ranked Pet Duel Hunter Rewards & Prestige Badges: Displays First Ranked Win of the Day (+5 Hunter XP) and 3-Win Streak (+1 AP) bonuses with live status sync, adds Top-3 / Veteran Duelist & win-streak badges on Pet Cards and Leaderboards, and documents them in the Guidebook.
 v2.1.0 - 2026-12-21 - Security, UX & Privacy Update - Session Token Auth, Single-Pet Guidebook & Natural Swipe Gestures: Added server-verified sessionToken auth across Pet/Duel/Certificate actions, S-Rank Shadow Swap frontend flag, real decaying Bond display, 1-use Kaisel buff display, duel polling cleanup on results screen, single-pet-only Skills & Moves tabs in the Guidebook, and subtle left/right swipe navigation with swipe-again-to-exit verification.
 v2.0.1 - 2026-12-21 - New Feature - Shadow Pet Guidebook & Skill Help (?): Added an easy-to-read tabbed Shadow Companion Guidebook (Basics, Ranks, Skills, Duel, Moves) accessible directly from the Pet Card and Duel Lobby, plus tappable (?) buttons on Weekly Shadow Skills and unlocked Duel Moves explaining exact mechanics and scaling.
 v2.0.0 - 2026-12-21 - New Feature - Live Two-Phone Shadow Pet Duel Arena: Added real-time duel invites (by Hunter ID or QR), incoming challenge popup, dual-phone arena with Pokemon GO shields/timing ring and Digimon World 1 Sync/Overdrive gauge, rank-by-rank skill unlocks (Ultimate at C-Rank), Pet Duel Rankings tab under Leaderboards, and copy polish.
@@ -2378,7 +2379,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                                                     <span class="text-base md:text-lg font-black text-white cinzel truncate">${safeName}</span>
                                                     ${isOwner ? `<button type="button" onclick="App.Pet.openRenameModal()" class="text-[10px] text-gray-500 hover:text-cyan-300 border border-gray-700 px-1.5 py-0.5 rounded" title="Rename">✎</button>` : ''}
                                                 </div>
-                                                <div class="text-[10px] font-mono text-gray-400 uppercase">${sp.name} · ${sp.title}</div>
+                                                <div class="text-[10px] font-mono text-gray-400 uppercase flex items-center flex-wrap gap-y-0.5">${sp.name} · ${sp.title}${App.PetDuel && App.PetDuel.getDuelBadgeHtml ? App.PetDuel.getDuelBadgeHtml(hunter) : ''}</div>
                                             </div>
                                             <div class="text-right shrink-0">
                                                 <span class="inline-block px-2 py-0.5 rounded text-xs font-black cinzel border" style="color:${info.color}; border-color:${info.color}88; background:${info.color}20;">${info.rank}-RANK</span>
@@ -3025,6 +3026,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                                 <div class="text-[10px] text-gray-300 space-y-1">
                                     <div>• <b>Friendly Spar:</b> +3 Win / +1 Loss Pet XP (no Ranked Pts).</div>
                                     <div>• <b>Ranked Duel:</b> +25 Win / -10 Loss Pts (min 0), +8 / +3 Pet XP. Forfeit = -15 Pts.</div>
+                                    <div>• <b>Hunter Winner Rewards:</b> <b class="text-yellow-300">1st Ranked Win/day = +5 Hunter XP</b> (Seasonal &amp; Lifetime, EGS-safe), <b class="text-cyan-300">3-Win Streak = +1 AP</b> (once/day), plus <b class="text-amber-300">Top-3 / Veteran Duelist Badges</b>.</div>
                                     <div>• <b>Anti-Win-Trade:</b> Early forfeit (&lt;2 turns) grants 0 Ranked reward to the winner; forfeiter still takes -15 Pts.</div>
                                     <div>• <b>Rank-Gap Scaling:</b> When Equalized is OFF, big upsets earn +45 Pts &amp; stomps earn +5 Pts.</div>
                                     <div>• <b>Daily Caps:</b> Max 5 rewarded duels/day per mode &amp; max 2 vs same opponent/day.</div>
@@ -3322,6 +3324,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         const sameDay = selfH.Pet.duelDate === todayKey;
                         const frUsed = sameDay ? (Number(selfH.Pet.duelFriendlyToday) || 0) : 0;
                         const rkUsed = sameDay ? (Number(selfH.Pet.duelRankedToday) || 0) : 0;
+                        const firstWinAvail = selfH.Pet.duelFirstWinDate !== todayKey;
                         const bondWarn = bondNow < 30 ? `<div class="mb-3 px-2.5 py-1.5 rounded bg-amber-950/60 border border-amber-500/60 text-[10px] text-amber-200 text-center">⚠ Bond is <b>${bondNow}% (Resting)</b> — pet suffers -16% stats &amp; no crits in duels! Pat or feed first.</div>` : '';
                         const c = document.getElementById('pet-duel-content');
                         c.innerHTML = `
@@ -3337,7 +3340,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                                 </div>
 
                                 ${bondWarn}
-                                <div class="text-[9px] font-mono text-center text-gray-400 mb-2">Today’s rewarded duels: Friendly <b class="text-cyan-300">${frUsed}/5</b> · Ranked <b class="text-fuchsia-300">${rkUsed}/5</b></div>
+                                <div class="text-[9px] font-mono text-center text-gray-400 mb-2">Today’s rewarded duels: Friendly <b class="text-cyan-300">${frUsed}/5</b> · Ranked <b class="text-fuchsia-300">${rkUsed}/5</b>${firstWinAvail ? ' · <span class="text-emerald-300 font-bold">1st Win: +5 Hunter XP!</span>' : ''}</div>
                                 <div class="grid grid-cols-2 gap-2 mb-4">
                                     <button type="button" onclick="App.PetDuel.setMode('friendly')" data-duel-mode="friendly" class="py-2.5 rounded text-xs font-black uppercase tracking-wider border transition-all cursor-pointer ${this.mode === 'friendly' ? 'bg-cyan-700/60 border-cyan-300 text-white' : 'bg-gray-900 border-gray-700 text-gray-400'}">
                                         Friendly Spar<div class="text-[9px] font-normal opacity-80">+3/+1 Pet XP · 1 Shield</div>
@@ -3654,7 +3657,18 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         const rw = (m.rewards && m.rewards[hid]) ? m.rewards[hid] : { xpGain: 0, ptsDelta: 0, note: '' };
                         if (rw.pet) {
                             const h = App.Helpers.findHunter(hid);
-                            if (h) h.Pet = rw.pet;
+                            if (h) {
+                                h.Pet = rw.pet;
+                                if (rw.hunterXpGain > 0) {
+                                    h.XP = rw.hunterXP;
+                                    h.LifetimeXP = rw.hunterLifetimeXP;
+                                    if (rw.hunterRank) h.Rank = rw.hunterRank;
+                                }
+                                if (rw.hunterApGain > 0 || rw.hunterMaxAP > 0) {
+                                    if (rw.hunterAP !== undefined) h.AP = rw.hunterAP;
+                                    if (rw.hunterMaxAP) h.MaxAP = rw.hunterMaxAP;
+                                }
+                            }
                         }
                         const c = document.getElementById('pet-duel-content');
                         c.innerHTML = `
@@ -3664,6 +3678,8 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                                 <div class="bg-black/60 border border-gray-800 rounded p-3 my-4 text-xs font-mono space-y-1">
                                     <div>Pet XP Earned: <span class="text-emerald-400 font-bold">+${rw.xpGain || 0} XP</span></div>
                                     ${m.mode === 'ranked' ? `<div>Ranked Duel Pts: <span class="${(rw.ptsDelta||0)>=0?'text-cyan-300':'text-red-400'} font-bold">${(rw.ptsDelta||0)>=0?'+':''}${rw.ptsDelta || 0} PTS</span></div>` : ''}
+                                    ${rw.hunterXpGain > 0 ? `<div class="text-yellow-300 font-bold">★ 1st Ranked Win Today: +${rw.hunterXpGain} Hunter XP!</div>` : ''}
+                                    ${rw.hunterApGain > 0 ? `<div class="text-cyan-300 font-bold">⚡ 3-Win Streak Bonus: +${rw.hunterApGain} AP!</div>` : ''}
                                     ${rw.note ? `<div class="text-[10px] text-amber-300">${App.Helpers.escHtml(rw.note)}</div>` : ''}
                                     ${rw.rankUp ? `<div class="text-fuchsia-300 font-bold">★ Pet Evolved to ${rw.newRank}-Rank!</div>` : ''}
                                 </div>
@@ -3672,6 +3688,31 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                                 </button>
                             </div>
                         `;
+                    },
+
+                    getDuelBadgeHtml(hunter) {
+                        if (!hunter || !hunter.Pet || !hunter.Pet.species) return '';
+                        const list = [];
+                        Object.values((App.state.systemData && App.state.systemData.hunters) || {}).forEach(arr => {
+                            if (!Array.isArray(arr)) return;
+                            arr.forEach(h => {
+                                if (App.Helpers.isHunterAdmin(h) || !h.Pet || !h.Pet.species) return;
+                                const pts = Number(h.Pet.seasonDuelPts) || 0;
+                                const wins = Number(h.Pet.seasonDuelWins) || 0;
+                                if (pts > 0 || wins > 0) list.push({ id: String(h.ID), pts, wins });
+                            });
+                        });
+                        list.sort((a, b) => b.pts - a.pts || b.wins - a.wins);
+                        const idx = list.findIndex(x => x.id === String(hunter.ID));
+                        const wins = Number(hunter.Pet.seasonDuelWins) || 0;
+                        const streak = Number(hunter.Pet.seasonDuelStreak) || 0;
+                        let badge = '';
+                        if (idx === 0) badge = '<span class="inline-flex items-center ml-1 px-1.5 py-0.5 rounded-full text-[8px] font-black uppercase bg-yellow-950/80 border border-yellow-400/80 text-yellow-300 align-middle">🏆 #1 DUELIST</span>';
+                        else if (idx === 1) badge = '<span class="inline-flex items-center ml-1 px-1.5 py-0.5 rounded-full text-[8px] font-black uppercase bg-slate-800/90 border border-slate-300/70 text-slate-200 align-middle">🥈 #2 DUELIST</span>';
+                        else if (idx === 2) badge = '<span class="inline-flex items-center ml-1 px-1.5 py-0.5 rounded-full text-[8px] font-black uppercase bg-amber-950/80 border border-amber-500/70 text-amber-300 align-middle">🥉 #3 DUELIST</span>';
+                        else if (wins >= 10) badge = '<span class="inline-flex items-center ml-1 px-1.5 py-0.5 rounded-full text-[8px] font-black uppercase bg-cyan-950/80 border border-cyan-400/60 text-cyan-200 align-middle">⚔ DUELIST</span>';
+                        if (streak >= 3) badge += `<span class="inline-flex items-center ml-1 px-1.5 py-0.5 rounded-full text-[8px] font-black bg-orange-950/80 border border-orange-400/70 text-orange-300 align-middle">🔥${streak}</span>`;
+                        return badge;
                     },
 
                     renderLeaderboardHtml(currentHunterId, targetTerm) {
@@ -5443,7 +5484,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                                         <img src="${App.Helpers.getDirectGdriveUrl(h.PhotoURL) || DEFAULT_AVATAR_B64}" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src=DEFAULT_AVATAR_B64;" class="w-full h-full object-cover">
                                     </div>
                                     <div class="flex-1">
-                                        <div class="text-xs font-bold text-white uppercase tracking-tight">${h.Name}${App.Pet ? App.Pet.renderLeaderboardBadge(h) : ''} ${h.ID === currentHunterId ? '<span class="text-[8px] text-blue-400 ml-1 font-mono tracking-normal">(YOU)</span>' : ''}</div>
+                                        <div class="text-xs font-bold text-white uppercase tracking-tight">${h.Name}${App.Pet ? App.Pet.renderLeaderboardBadge(h) : ''}${App.PetDuel && App.PetDuel.getDuelBadgeHtml ? App.PetDuel.getDuelBadgeHtml(h) : ''} ${h.ID === currentHunterId ? '<span class="text-[8px] text-blue-400 ml-1 font-mono tracking-normal">(YOU)</span>' : ''}</div>
                                         <div class="text-[9px] text-gray-500 font-bold uppercase tracking-widest">${h.Guild} // ${h.Rank}-RANK // ${h._rating.toFixed(1)}% QUALITY</div>
                                     </div>
                                     <div class="text-right">
