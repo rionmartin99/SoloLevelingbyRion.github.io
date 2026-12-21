@@ -1,5 +1,6 @@
 <!--
 CHANGELOG:
+v2.1.4 - 2026-12-21 - UX Fix - Edgemost Exit Swipe Prompt Sync: Edgemost inward swipes (left/right <=28px edge) now trigger 'Swipe again from edge to exit'; swiping again only exits while that prompt is visibly active, and otherwise simply shows the prompt again without exiting.
 v2.1.3 - 2026-12-21 - Balance Update - Lowered Pet EXP Curve: Updated Pet Rank thresholds to E(0), D(120), C(350), B(700), A(1,200), S(1,900) across the Pet Card, skill unlock notices, and Guidebook.
 v2.1.2 - 2026-12-21 - UI/UX Update - Responsive Academic Performance & Pet Card Layout: Placed the Shadow Companion (Pet) card directly below Academic Performance on mobile, and arranged both cards side-by-side in a balanced 2-column grid beneath the Hunter Status card on desktop/larger screens.
 v2.1.1 - 2026-12-21 - New Feature - Ranked Pet Duel Hunter Rewards & Prestige Badges: Displays First Ranked Win of the Day (+5 Hunter XP) and 3-Win Streak (+1 AP) bonuses with live status sync, adds Top-3 / Veteran Duelist & win-streak badges on Pet Cards and Leaderboards, and documents them in the Guidebook.
@@ -3770,8 +3771,8 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                     startY: 0,
                     startTime: 0,
                     tracking: false,
-                    lastExitAt: 0,
-                    EXIT_WINDOW_MS: 2400,
+                    EDGE_PX: 28,
+                    EXIT_PROMPT_TEXT: 'Swipe again from edge to exit',
 
                     init() {
                         if (this._bound) return;
@@ -3806,6 +3807,31 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         const vs = document.getElementById('vs-interface');
                         if (vs && !vs.classList.contains('hidden') && App.state.vs && App.state.vs.phase === 'battle') return true;
                         return false;
+                    },
+
+                    isExitPromptVisible() {
+                        const toast = (App.els && App.els.systemToast) || document.getElementById('system-toast');
+                        if (!toast) return false;
+                        return toast.classList.contains('active') && toast.textContent === this.EXIT_PROMPT_TEXT;
+                    },
+
+                    triggerExitSwipe() {
+                        if (this.isExitPromptVisible()) {
+                            // Prompt IS currently up — clear it and exit!
+                            const toast = (App.els && App.els.systemToast) || document.getElementById('system-toast');
+                            if (App.state && App.state.toastTimeout) clearTimeout(App.state.toastTimeout);
+                            if (toast) toast.classList.remove('active');
+                            try {
+                                if (window.history && window.history.length > 1) window.history.back();
+                                else window.close();
+                            } catch (e) {}
+                            setTimeout(() => {
+                                if (App.UI) App.UI.showToast('Use your device Home/Back button to exit.');
+                            }, 350);
+                        } else {
+                            // Prompt is NOT up — only show the prompt (never exit!)
+                            if (App.UI) App.UI.showToast(this.EXIT_PROMPT_TEXT);
+                        }
                     },
 
                     resetIndicators() {
@@ -3853,35 +3879,43 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         const dx = t ? (t.clientX - this.startX) : 0;
                         const dy = t ? (t.clientY - this.startY) : 0;
                         const dt = Date.now() - this.startTime;
-                        const edgeStart = this.startX < 44;
+                        const vw = window.innerWidth || document.documentElement.clientWidth || 360;
+                        const dir = dx > 0 ? 'right' : 'left';
+                        const isEdgemost = (this.startX <= this.EDGE_PX && dir === 'right') || (this.startX >= vw - this.EDGE_PX && dir === 'left');
                         this.resetIndicators();
 
-                        if (dt > 900 || Math.abs(dx) < 68 || Math.abs(dx) <= Math.abs(dy) * 1.6) return;
-                        const dir = dx > 0 ? 'right' : 'left'; // right = back, left = forward
-                        this.handleSwipe(dir, edgeStart);
+                        if (dt > 900 || Math.abs(dx) < 60 || Math.abs(dx) <= Math.abs(dy) * 1.5) return;
+                        this.handleSwipe(dir, isEdgemost);
                     },
 
-                    handleSwipe(dir, edgeStart) {
+                    handleSwipe(dir, isEdgemost) {
+                        // If the exit prompt is already up and user performs another edgemost inward swipe, exit immediately.
+                        if (isEdgemost && this.isExitPromptVisible()) {
+                            this.triggerExitSwipe();
+                            return;
+                        }
+
                         // 1. Pet Modal / Guidebook tabs
                         const petModal = document.getElementById('pet-modal-overlay');
                         if (petModal && !petModal.classList.contains('hidden')) {
+                            if (isEdgemost) {
+                                App.Pet.closeModal();
+                                return;
+                            }
                             if (document.getElementById('pet-guide-tabs')) {
                                 const tabs = ['basics', 'ranks', 'skills', 'duel', 'moves'];
                                 const idx = Math.max(0, tabs.indexOf(App.Pet.guideTab));
                                 if (dir === 'left' && idx < tabs.length - 1) {
                                     App.Pet.openGuidebook(tabs[idx + 1], App.Pet.guideMoveSpecies);
-                                } else if (dir === 'right') {
-                                    if (idx > 0) App.Pet.openGuidebook(tabs[idx - 1], App.Pet.guideMoveSpecies);
-                                    else App.Pet.closeModal();
+                                } else if (dir === 'right' && idx > 0) {
+                                    App.Pet.openGuidebook(tabs[idx - 1], App.Pet.guideMoveSpecies);
                                 }
-                                return;
                             }
-                            if (dir === 'right' && edgeStart) App.Pet.closeModal();
                             return;
                         }
 
-                        // 2. Other dismissible overlays on edge right-swipe
-                        if (dir === 'right' && edgeStart) {
+                        // 2. Other dismissible overlays on edgemost swipe
+                        if (isEdgemost) {
                             for (const [id, fn] of [
                                 ['auth-overlay', () => App.Auth && App.Auth.close()],
                                 ['license-overlay', () => App.License && App.License.close()],
@@ -3895,18 +3929,24 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         // 3. Pet Duel Lobby
                         const duelOv = document.getElementById('pet-duel-overlay');
                         if (duelOv && !duelOv.classList.contains('hidden')) {
-                            if (dir === 'right' && App.PetDuel && App.PetDuel.inLobby) App.PetDuel.hideOverlay();
+                            if ((isEdgemost || dir === 'right') && App.PetDuel && App.PetDuel.inLobby) App.PetDuel.hideOverlay();
                             return;
                         }
 
                         // 4. VS Setup -> back to Standby
                         const vs = document.getElementById('vs-interface');
                         if (vs && !vs.classList.contains('hidden')) {
-                            if (dir === 'right' && App.VS) App.VS.exitMode();
+                            if (isEdgemost || dir === 'right') { if (App.VS) App.VS.exitMode(); }
                             return;
                         }
 
-                        // 5. Status / Profile Tabs
+                        // Edgemost inward swipe on main screens triggers "Swipe again from edge to exit"
+                        if (isEdgemost) {
+                            this.triggerExitSwipe();
+                            return;
+                        }
+
+                        // 5. Status / Profile Tabs (non-edge swipes navigate cleanly)
                         const status = document.getElementById('status');
                         if (status && !status.classList.contains('hidden')) {
                             const visibleTabs = ['stats', 'quests', 'egs', 'leaderboard', 'recognitions']
@@ -3921,29 +3961,12 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                             return;
                         }
 
-                        // 6. Standby (Root screen)
+                        // 6. Standby (non-edge left swipe opens logged-in Status)
                         const standby = document.getElementById('standby');
                         if (standby && !standby.classList.contains('hidden')) {
                             if (dir === 'left' && App.state.isLoggedIn && App.state.currentHunterId) {
                                 const h = App.Helpers.findHunter(App.state.currentHunterId);
                                 if (h) App.Profile.render(h);
-                                return;
-                            }
-                            if (dir === 'right') {
-                                const now = Date.now();
-                                if (now - this.lastExitAt <= this.EXIT_WINDOW_MS) {
-                                    this.lastExitAt = 0;
-                                    try {
-                                        if (window.history && window.history.length > 1) window.history.back();
-                                        else window.close();
-                                    } catch (e) {}
-                                    setTimeout(() => {
-                                        if (App.UI) App.UI.showToast('Use your device Home/Back button to exit.');
-                                    }, 350);
-                                } else {
-                                    this.lastExitAt = now;
-                                    if (App.UI) App.UI.showToast('Swipe again to exit');
-                                }
                             }
                         }
                     }
