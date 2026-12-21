@@ -1,5 +1,6 @@
 <!--
 CHANGELOG:
+v2.1.6 - 2026-12-21 - UX Update - Forfeit Icon Button & Confirmation Modal: Replaced the bottom 'Forfeit Duel' text link with a small icon-only flag SVG button on the top-right side of the Duel Arena header and added a penalty-aware confirmation modal before forfeiting.
 v2.1.5 - 2026-12-21 - Fix & UX Update - Live Duel Invite Notifications/Countdown & Single-Pet Skill Preview: Added live countdown timers for challenger waiting screen & incoming challenge banner, immediate & visibility-aware polling, stale-session auth notice, z-[93] invite popup with vibration/toast, auto-expiry handling, and made the chosen pet's Weekly Shadow Skill readable (locked until C-Rank) in the picker, Pet Card, (?) popup, and Guidebook Skills tab without revealing other pets' skills.
 v2.1.4 - 2026-12-21 - UX Fix - Edgemost Exit Swipe Prompt Sync: Edgemost inward swipes (left/right <=28px edge) now trigger 'Swipe again from edge to exit'; swiping again only exits while that prompt is visibly active, and otherwise simply shows the prompt again without exiting.
 v2.1.3 - 2026-12-21 - Balance Update - Lowered Pet EXP Curve: Updated Pet Rank thresholds to E(0), D(120), C(350), B(700), A(1,200), S(1,900) across the Pet Card, skill unlock notices, and Guidebook.
@@ -3498,7 +3499,32 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         }
                     },
 
+                    confirmForfeit() {
+                        if (!this.match || this.match.status !== 'active') return this.cancelMatch();
+                        const isRanked = this.match.mode === 'ranked';
+                        const penaltyHtml = isRanked
+                            ? `<div class="text-[10px] font-mono bg-red-950/60 border border-red-500/60 text-red-200 rounded p-2.5 my-3">
+                                ⚠ Ranked Penalty: <b>-15 Ranked Pts</b> (min 0), <b>0 XP</b>, and counts toward today’s cap.
+                               </div>`
+                            : `<div class="text-[10px] font-mono bg-black/60 border border-gray-700 text-gray-300 rounded p-2.5 my-3">
+                                No Ranked Pt or XP penalty for forfeiting a Friendly Spar.
+                               </div>`;
+                        App.Pet.openModal(`
+                            <div id="duel-forfeit-confirm-box" class="text-center py-1">
+                                <div class="system-header-box justify-center"><span class="system-bang-icon">!</span><span class="system-header-label text-xs">Forfeit Duel?</span></div>
+                                <div class="text-[11px] text-gray-200 mt-2">Are you sure you want to surrender this match?</div>
+                                ${penaltyHtml}
+                                <div class="text-[9px] font-mono text-amber-300 mb-3">⏱ The 15s turn timer is still running.</div>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <button type="button" onclick="App.Pet.closeModal()" class="py-2 rounded border border-gray-600 bg-gray-800 hover:bg-gray-700 text-white text-[10px] font-bold uppercase cursor-pointer">Keep Fighting</button>
+                                    <button type="button" onclick="App.PetDuel.cancelMatch()" class="py-2 rounded border border-red-400/70 bg-red-700 hover:bg-red-600 text-white text-[10px] font-black uppercase cursor-pointer">Forfeit</button>
+                                </div>
+                            </div>
+                        `);
+                    },
+
                     async cancelMatch() {
+                        if (App.Pet && document.getElementById('duel-forfeit-confirm-box')) App.Pet.closeModal();
                         if (this.match) {
                             try { await App.API.postAction('petDuelForfeit', { matchId: this.match.matchId, hunterId: this.getSelfId() }); } catch (e) {}
                         }
@@ -3533,6 +3559,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                                 }
                             }
                         } else if (m.status === 'finished') {
+                            if (App.Pet && document.getElementById('duel-forfeit-confirm-box')) App.Pet.closeModal();
                             this.renderFinished(m);
                         }
                     },
@@ -3579,9 +3606,16 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         const c = document.getElementById('pet-duel-content');
                         c.innerHTML = `
                             <div class="system-panel rounded-sm p-3.5 md:p-5">
-                                <div class="flex justify-between items-center text-[10px] font-mono mb-2">
-                                    <span class="text-cyan-300 font-bold uppercase">${m.mode} DUEL · TURN ${m.turn} ${m.equalized ? '· EQ' : ''}</span>
-                                    <span id="duel-timer" class="text-amber-300 font-bold text-xs">15s</span>
+                                <div class="flex justify-between items-center text-[10px] font-mono mb-2 gap-2">
+                                    <span class="text-cyan-300 font-bold uppercase truncate">${m.mode} DUEL · TURN ${m.turn} ${m.equalized ? '· EQ' : ''}</span>
+                                    <div class="flex items-center gap-2 shrink-0">
+                                        <span id="duel-timer" class="text-amber-300 font-bold text-xs">15s</span>
+                                        <button type="button" onclick="App.PetDuel.confirmForfeit()" title="Forfeit Duel" aria-label="Forfeit Duel" class="w-7 h-7 rounded border border-red-500/50 bg-red-950/50 hover:bg-red-700/80 text-red-300 hover:text-white flex items-center justify-center transition-all cursor-pointer">
+                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M5 21V4m0 1h11l-2 4 2 4H5"/>
+                                            </svg>
+                                        </button>
+                                    </div>
                                 </div>
 
                                 <!-- Dual Face-off Arena -->
@@ -3622,9 +3656,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                                     <div class="grid grid-cols-2 gap-2">${moveBtns}</div>
                                 </div>
 
-                                <div class="mt-3 text-center">
-                                    <button type="button" onclick="App.PetDuel.cancelMatch()" class="text-[10px] font-mono text-red-400 hover:text-red-300 underline cursor-pointer">Forfeit Duel</button>
-                                </div>
+
                             </div>
                         `;
 
