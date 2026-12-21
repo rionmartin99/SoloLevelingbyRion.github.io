@@ -1,5 +1,6 @@
 <!--
 CHANGELOG:
+v2.0.1 - 2026-12-21 - New Feature - Shadow Pet Guidebook & Skill Help (?): Added an easy-to-read tabbed Shadow Companion Guidebook (Basics, Ranks, Skills, Duel, Moves) accessible directly from the Pet Card and Duel Lobby, plus tappable (?) buttons on Weekly Shadow Skills and unlocked Duel Moves explaining exact mechanics and scaling.
 v2.0.0 - 2026-12-21 - New Feature - Live Two-Phone Shadow Pet Duel Arena: Added real-time duel invites (by Hunter ID or QR), incoming challenge popup, dual-phone arena with Pokemon GO shields/timing ring and Digimon World 1 Sync/Overdrive gauge, rank-by-rank skill unlocks (Ultimate at C-Rank), Pet Duel Rankings tab under Leaderboards, and copy polish.
 v1.9.0 - 2026-12-21 - New Feature - Shadow Companion (Pet) System: Added C-Rank-gated animated WebP companion system under the Status tab with progressive rank-based size & aura evolution (E->S), dual Seasonal+Lifetime XP sacrifice feeding, daily Bond Streak pat, unique weekly Shadow Skills (unlocked at Pet C-Rank), S-Rank Shadow Swap, and Leaderboard S-Rank badge.
 v1.8.15 - 2026-12-21 - Fix - Animated Canvas Mana Smoke Background: Replaced static-looking CSS gradient smoke layers with a lightweight procedural HTML5 Canvas smoke engine rendering visibly billowing cyan, cobalt, and violet mana smoke blended softly on Standby with automatic pause on non-Standby views and background tabs.
@@ -1215,9 +1216,10 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
 
     <!-- SHADOW COMPANION (PET) MODAL -->
     <div id="pet-modal-overlay"
-        class="hidden fixed inset-0 z-[85] system-modal-backdrop backdrop-blur-md flex items-center justify-center px-4 safe-modal overflow-y-auto">
+        onclick="if(event.target===this && window.App && App.Pet) App.Pet.closeModal()"
+        class="hidden fixed inset-0 z-[92] system-modal-backdrop backdrop-blur-md flex items-center justify-center px-3 sm:px-4 safe-modal overflow-y-auto">
         <div id="pet-modal-content"
-            class="system-panel rounded-sm w-full max-w-md max-h-[84dvh] overflow-y-auto custom-scroll p-5 animate-fade-in-up relative">
+            class="system-panel rounded-sm w-full max-w-lg max-h-[86dvh] overflow-y-auto custom-scroll p-4 sm:p-5 animate-fade-in-up relative">
         </div>
     </div>
 
@@ -2055,9 +2057,79 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         { rank: 'A', minXp: 2400, nextXp: 3800, minLvl: 19, color: '#ef4444', auraName: 'Crimson Sovereign',   perk: '+5% Quest/VS XP (cap +15)' },
                         { rank: 'S', minXp: 3800, nextXp: null, minLvl: 26, color: '#d946ef', auraName: 'Monarch Violet-Gold', perk: '+8% XP (cap +25), +2 MaxAP, Shadow Swap & Badge' }
                     ],
+                    SKILL_GUIDES: {
+                        igris: {
+                            how: 'Charges your next victorious VS Mode match with flat bonus XP. It triggers automatically when you win within 72 hours (does not trigger on a loss or quit).',
+                            duration: '72-hour charge window',
+                            cooldown: '7 days',
+                            tiers: [
+                                { rank: 'C', label: 'Pet C-Rank', value: '+10 Bonus XP on next VS Win' },
+                                { rank: 'B–A', label: 'Pet B–A Rank', value: '+15 Bonus XP on next VS Win' },
+                                { rank: 'S', label: 'Pet S-Rank', value: '+20 Bonus XP on next VS Win' }
+                            ],
+                            tip: 'Activate right before stepping into a VS Mode match you feel confident winning.'
+                        },
+                        beru: {
+                            how: 'Supercharges your very next newly completed quest with +20% bonus XP (up to the rank cap below). Triggers automatically once within 72 hours.',
+                            duration: '72-hour charge window',
+                            cooldown: '7 days',
+                            tiers: [
+                                { rank: 'C', label: 'Pet C-Rank', value: '+20% XP (max +25 XP)' },
+                                { rank: 'B–A', label: 'Pet B–A Rank', value: '+20% XP (max +35 XP)' },
+                                { rank: 'S', label: 'Pet S-Rank', value: '+20% XP (max +50 XP)' }
+                            ],
+                            tip: 'Save it for the highest-XP quest of the week so you claim the full bonus cap.'
+                        },
+                        iron: {
+                            how: 'Raises a one-time protective barrier over your next VS Mode match. If you lose or quit within 72 hours, 1 staked AP is refunded automatically.',
+                            duration: '72-hour charge window (1 use)',
+                            cooldown: '7 days',
+                            tiers: [
+                                { rank: 'C', label: 'Pet C-Rank', value: 'Refunds 1 staked AP on next VS Loss/Quit' },
+                                { rank: 'B–A', label: 'Pet B–A Rank', value: 'Refunds 1 staked AP on next VS Loss/Quit' },
+                                { rank: 'S', label: 'Pet S-Rank', value: 'Refunds 1 staked AP on next VS Loss/Quit' }
+                            ],
+                            tip: 'Ideal before challenging higher-ranked hunters when you are staking AP.'
+                        },
+                        tank: {
+                            how: 'If you currently suffer from the FATIGUE debuff (from losing or quitting a VS match), it removes it immediately. If you are not fatigued, it shields you from the next FATIGUE debuff for 72 hours.',
+                            duration: 'Instant cleanse OR 72-hour immunity (1 use)',
+                            cooldown: '7 days',
+                            tiers: [
+                                { rank: 'C', label: 'Pet C-Rank', value: 'Cleanse FATIGUE or 72h immunity' },
+                                { rank: 'B–A', label: 'Pet B–A Rank', value: 'Cleanse FATIGUE or 72h immunity' },
+                                { rank: 'S', label: 'Pet S-Rank', value: 'Cleanse FATIGUE or 72h immunity' }
+                            ],
+                            tip: 'Use right after a VS loss before turning in quests so your XP is never cut.'
+                        },
+                        tusk: {
+                            how: 'Immediately restores your Action Points (AP), capped at your current MaxAP (which already includes your companion’s C-Rank or S-Rank bonus MaxAP).',
+                            duration: 'Instant effect',
+                            cooldown: '7 days',
+                            tiers: [
+                                { rank: 'C', label: 'Pet C-Rank', value: 'Restore up to +2 AP' },
+                                { rank: 'B–A', label: 'Pet B–A Rank', value: 'Restore up to +3 AP' },
+                                { rank: 'S', label: 'Pet S-Rank', value: 'Restore up to +4 AP' }
+                            ],
+                            tip: 'Wait until your AP is low before casting so none of the restored AP is wasted.'
+                        },
+                        kaisel: {
+                            how: 'Instantly grants free Pet XP without spending any of your own Hunter XP, AND doubles your next Daily Pat XP for 24 hours.',
+                            duration: 'Instant Pet XP + 24h 2x Daily Pat buff',
+                            cooldown: '7 days',
+                            tiers: [
+                                { rank: 'C', label: 'Pet C-Rank', value: '+35 free Pet XP + 2x Daily Pat' },
+                                { rank: 'B–A', label: 'Pet B–A Rank', value: '+55 free Pet XP + 2x Daily Pat' },
+                                { rank: 'S', label: 'Pet S-Rank', value: '+80 free Pet XP + 2x Daily Pat' }
+                            ],
+                            tip: 'Cast right before your Daily Pat to stack the 2x streak XP right away.'
+                        }
+                    },
                     COOLDOWN_MS: 7 * 24 * 60 * 60 * 1000,
                     UNLOCK_LIFETIME_XP: 250,
                     selectedSpecies: 'igris',
+                    guideTab: 'basics',
+                    guideMoveSpecies: '',
                     busy: false,
 
                     getSpecies(id) {
@@ -2188,7 +2260,10 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                             const pct = Math.max(0, Math.min(100, (lifeXp / this.UNLOCK_LIFETIME_XP) * 100));
                             return `
                             <div class="mt-6 pt-4 border-t border-gray-800">
-                                <div class="text-[10px] text-gray-500 uppercase font-bold mb-2 tracking-widest">🐾 Shadow Companion</div>
+                                <div class="flex items-center justify-between gap-2 mb-2">
+                                    <div class="text-[10px] text-gray-500 uppercase font-bold tracking-widest">🐾 Shadow Companion</div>
+                                    <button type="button" onclick="App.Pet.openGuidebook('basics')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-cyan-950/70 hover:bg-cyan-800/70 text-cyan-200 border border-cyan-500/50 transition-all cursor-pointer">📖 Guide</button>
+                                </div>
                                 <div class="bg-gray-950/80 border border-gray-800 rounded-xl p-4 text-center relative overflow-hidden">
                                     <div class="flex justify-center items-center gap-2 mb-3 opacity-35">
                                         ${this.SPECIES.map(s => `<img src="${s.src}" class="w-8 h-8 object-contain brightness-0 invert-[0.2]" alt="${s.name}">`).join('')}
@@ -2207,7 +2282,10 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         if (!pet) {
                             return `
                             <div class="mt-6 pt-4 border-t border-gray-800">
-                                <div class="text-[10px] text-cyan-400 uppercase font-bold mb-2 tracking-widest">🐾 Shadow Companion</div>
+                                <div class="flex items-center justify-between gap-2 mb-2">
+                                    <div class="text-[10px] text-cyan-400 uppercase font-bold tracking-widest">🐾 Shadow Companion</div>
+                                    <button type="button" onclick="App.Pet.openGuidebook('basics')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-cyan-950/70 hover:bg-cyan-800/70 text-cyan-200 border border-cyan-500/50 transition-all cursor-pointer">📖 Guide</button>
+                                </div>
                                 <div class="bg-gradient-to-b from-blue-950/50 to-gray-950/90 border border-cyan-500/60 rounded-xl p-4 text-center shadow-[0_0_24px_rgba(0,180,255,0.2)]">
                                     <div class="flex justify-center items-center gap-2 mb-3">
                                         ${this.SPECIES.map(s => `<img src="${s.src}" class="w-9 h-9 object-contain drop-shadow-[0_0_6px_rgba(56,189,248,0.6)]" alt="${s.name}">`).join('')}
@@ -2240,9 +2318,12 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
 
                         return `
                         <div class="mt-6 pt-4 border-t border-gray-800">
-                            <div class="flex items-center justify-between mb-2">
+                            <div class="flex items-center justify-between gap-2 mb-2">
                                 <div class="text-[10px] text-cyan-400 uppercase font-bold tracking-widest">🐾 Shadow Companion</div>
-                                <div class="text-[10px] font-mono" style="color:${info.color}">${info.auraName}</div>
+                                <div class="flex items-center gap-2">
+                                    <span class="text-[10px] font-mono hidden sm:inline" style="color:${info.color}">${info.auraName}</span>
+                                    <button type="button" onclick="App.Pet.openGuidebook('basics','${sp.id}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-cyan-950/70 hover:bg-cyan-800/70 text-cyan-200 border border-cyan-500/50 transition-all cursor-pointer">📖 Guide</button>
+                                </div>
                             </div>
                             <div class="bg-gray-950/90 border rounded-xl p-4 relative overflow-hidden" style="border-color:${info.color}99; box-shadow:0 0 24px ${info.color}26;">
                                 <div class="flex flex-col sm:flex-row items-center gap-4">
@@ -2312,16 +2393,24 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                                             </button>
                                         </div>
                                         <div class="mt-2">
-                                            ${skillUnlocked
-                                                ? `<button type="button" onclick="App.Pet.activateSkill()" ${skillReady ? '' : 'disabled'} class="w-full py-2 px-3 rounded text-[10px] font-black uppercase tracking-widest border transition-all ${skillReady ? 'bg-fuchsia-900/70 hover:bg-fuchsia-700 text-fuchsia-100 border-fuchsia-400 shadow-[0_0_12px_rgba(217,70,239,0.35)] cursor-pointer' : 'bg-gray-900 text-gray-500 border-gray-700 cursor-not-allowed'}">
-                                                    ${skillReady ? `⚡ ${sp.skillName}` : `⏳ ${sp.skillName} (${this.formatCooldown(cdMs)})`}
-                                                </button>`
-                                                : `<div class="text-center text-[9px] font-mono text-gray-500 py-1.5 px-2 rounded bg-gray-900/60 border border-gray-800">🔒 Ultimate Skill (<span class="text-gray-300">${sp.skillName}</span>) unlocks at Pet C-Rank (700 XP)</div>`
-                                            }
+                                            <div class="flex items-stretch gap-1.5">
+                                                ${skillUnlocked
+                                                    ? `<button type="button" onclick="App.Pet.activateSkill()" ${skillReady ? '' : 'disabled'} class="flex-1 py-2 px-3 rounded text-[10px] font-black uppercase tracking-widest border transition-all ${skillReady ? 'bg-fuchsia-900/70 hover:bg-fuchsia-700 text-fuchsia-100 border-fuchsia-400 shadow-[0_0_12px_rgba(217,70,239,0.35)] cursor-pointer' : 'bg-gray-900 text-gray-500 border-gray-700 cursor-not-allowed'}">
+                                                        ${skillReady ? `⚡ ${sp.skillName}` : `⏳ ${sp.skillName} (${this.formatCooldown(cdMs)})`}
+                                                    </button>`
+                                                    : `<div class="flex-1 text-center text-[9px] font-mono text-gray-500 py-1.5 px-2 rounded bg-gray-900/60 border border-gray-800 flex items-center justify-center">🔒 <span class="text-gray-300 ml-1">${sp.skillName}</span>&nbsp;unlocks at Pet C-Rank (700 XP)</div>`
+                                                }
+                                                <button type="button" onclick="App.Pet.openSkillInfo('${sp.id}', '${info.rank}')" title="How ${sp.skillName} works" aria-label="Explain ${sp.skillName}" class="w-9 shrink-0 rounded border border-cyan-500/60 bg-cyan-950/70 hover:bg-cyan-700/80 text-cyan-200 font-black text-xs flex items-center justify-center transition-all cursor-pointer">?</button>
+                                            </div>
                                             <div class="text-[9px] text-gray-500 mt-1 text-center">${sp.skillDesc}</div>
                                         </div>
                                         ${info.canSwap ? `<button type="button" onclick="App.Pet.openAdoptModal(true)" class="mt-2 w-full py-1.5 rounded text-[9px] font-bold uppercase tracking-widest bg-yellow-950/60 hover:bg-yellow-900/70 text-yellow-300 border border-yellow-500/50 cursor-pointer">👑 Shadow Swap (S-Rank)</button>` : ''}
-                                        ` : ''}
+                                        ` : `
+                                        <div class="mt-2 flex items-center justify-between gap-2 bg-black/50 border border-gray-800 rounded px-2.5 py-1.5">
+                                            <div class="text-[9px] font-mono text-gray-300 truncate">${skillUnlocked ? `⚡ ${sp.skillName}` : `🔒 ${sp.skillName} (C-Rank)`}</div>
+                                            <button type="button" onclick="App.Pet.openSkillInfo('${sp.id}', '${info.rank}')" title="Explain ${sp.skillName}" aria-label="Explain ${sp.skillName}" class="w-6 h-6 shrink-0 rounded-full border border-cyan-500/60 bg-cyan-950/70 hover:bg-cyan-700/80 text-cyan-200 font-black text-[10px] flex items-center justify-center cursor-pointer">?</button>
+                                        </div>
+                                        `}
                                     </div>
                                 </div>
                             </div>
@@ -2365,9 +2454,10 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                                 <div class="text-[11px] text-gray-300 mt-1">${isSwap ? 'Keep all XP, Rank, Streak & cooldowns while changing your Shadow.' : 'Select one Shadow Soldier to emerge from your shadow.'}</div>
                             </div>
                             <div class="grid grid-cols-3 gap-2 mb-3">${cards}</div>
-                            <div id="pet-pick-detail" class="text-[10px] bg-black/60 border border-cyan-900/60 rounded p-2.5 mb-3 text-center">
+                            <div id="pet-pick-detail" class="text-[10px] bg-black/60 border border-cyan-900/60 rounded p-2.5 mb-3 text-center relative pr-9">
                                 <div class="font-bold text-cyan-300 uppercase">Skill at C-Rank: ${sp.skillName}</div>
                                 <div class="text-gray-300 mt-0.5">${sp.skillDesc}</div>
+                                <button type="button" onclick="App.Pet.openSkillInfo('${sp.id}', '')" title="Explain ${sp.skillName}" class="absolute top-1/2 -translate-y-1/2 right-2 w-6 h-6 rounded-full border border-cyan-500/60 bg-cyan-950/80 hover:bg-cyan-700 text-cyan-200 font-black text-[10px] flex items-center justify-center cursor-pointer">?</button>
                             </div>
                             <label class="block text-[10px] text-gray-400 uppercase font-bold mb-1">Companion Nickname (Optional)</label>
                             <input id="pet-adopt-name" type="text" maxlength="18" placeholder="${sp.name}" class="w-full bg-black/80 border border-gray-700 focus:border-cyan-400 rounded px-3 py-2 text-sm text-white outline-none mb-4">
@@ -2386,7 +2476,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         });
                         const detail = document.getElementById('pet-pick-detail');
                         if (detail) {
-                            detail.innerHTML = `<div class="font-bold text-cyan-300 uppercase">Skill at C-Rank: ${sp.skillName}</div><div class="text-gray-300 mt-0.5">${sp.skillDesc}</div>`;
+                            detail.innerHTML = `<div class="font-bold text-cyan-300 uppercase">Skill at C-Rank: ${sp.skillName}</div><div class="text-gray-300 mt-0.5">${sp.skillDesc}</div><button type="button" onclick="App.Pet.openSkillInfo('${sp.id}', '')" title="Explain ${sp.skillName}" class="absolute top-1/2 -translate-y-1/2 right-2 w-6 h-6 rounded-full border border-cyan-500/60 bg-cyan-950/80 hover:bg-cyan-700 text-cyan-200 font-black text-[10px] flex items-center justify-center cursor-pointer">?</button>`;
                         }
                         const nameInput = document.getElementById('pet-adopt-name');
                         if (nameInput) nameInput.placeholder = sp.name;
@@ -2613,6 +2703,296 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         }
                     },
 
+                    openSkillInfo(speciesId, currentRankOverride = '') {
+                        const sp = this.getSpecies(speciesId);
+                        const g = this.SKILL_GUIDES[sp.id];
+                        if (!g) return;
+                        const hunter = this.getCurrentHunter();
+                        const ownPet = (hunter && hunter.Pet && hunter.Pet.species === sp.id) ? hunter.Pet : null;
+                        const info = ownPet ? this.getRankInfo(ownPet.xp) : null;
+                        const rank = currentRankOverride || (info ? info.rank : '');
+                        const isUnlocked = rank ? (rank !== 'E' && rank !== 'D') : false;
+                        const cdMs = ownPet ? this.getCooldownRemaining(ownPet) : 0;
+
+                        let statusPill = `<span class="inline-block px-2 py-0.5 rounded-full text-[9px] font-mono bg-blue-950/70 border border-blue-400/50 text-blue-200">Unlocks at Pet C-Rank (700 XP)</span>`;
+                        if (isUnlocked && ownPet) {
+                            statusPill = cdMs === 0
+                                ? `<span class="inline-block px-2 py-0.5 rounded-full text-[9px] font-mono bg-emerald-950/80 border border-emerald-400/70 text-emerald-300">● READY TO ACTIVATE</span>`
+                                : `<span class="inline-block px-2 py-0.5 rounded-full text-[9px] font-mono bg-amber-950/80 border border-amber-400/70 text-amber-300">⏳ Recharging: ${this.formatCooldown(cdMs)}</span>`;
+                        } else if (isUnlocked) {
+                            statusPill = `<span class="inline-block px-2 py-0.5 rounded-full text-[9px] font-mono bg-emerald-950/80 border border-emerald-400/70 text-emerald-300">● Unlocked (${rank}-Rank)</span>`;
+                        } else if (ownPet && info) {
+                            const need = Math.max(0, 700 - info.xp);
+                            statusPill = `<span class="inline-block px-2 py-0.5 rounded-full text-[9px] font-mono bg-gray-900 border border-gray-600 text-gray-300">🔒 Need ${need} more Pet XP (C-Rank)</span>`;
+                        }
+
+                        const activeTierKey = (rank === 'S') ? 'S' : ((rank === 'B' || rank === 'A') ? 'B–A' : (rank === 'C' ? 'C' : ''));
+                        const tierRows = g.tiers.map(t => {
+                            const hi = activeTierKey === t.rank;
+                            return `<div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded text-[10px] border ${hi ? 'bg-fuchsia-950/60 border-fuchsia-400/70 text-white' : 'bg-black/50 border-gray-800 text-gray-300'}">
+                                <span class="font-bold shrink-0 ${hi ? 'text-fuchsia-300' : 'text-gray-400'}">${t.label}${hi ? ' ★' : ''}</span>
+                                <span class="text-right font-mono text-[9px]">${t.value}</span>
+                            </div>`;
+                        }).join('');
+
+                        const duelUlt = (window.App && App.PetDuel && App.PetDuel.MOVES && App.PetDuel.MOVES[sp.id]) ? App.PetDuel.MOVES[sp.id].ult : null;
+
+                        this.openModal(`
+                            <button type="button" onclick="App.Pet.closeModal()" class="absolute top-3 right-3 text-gray-400 hover:text-white bg-gray-800/80 hover:bg-red-600/80 rounded-full w-8 h-8 flex items-center justify-center cursor-pointer">&times;</button>
+                            <div class="flex items-center gap-3 mb-3 pr-8">
+                                <img src="${sp.src}" class="w-14 h-14 object-contain shrink-0" style="filter:drop-shadow(0 0 10px ${sp.accent});" alt="${sp.name}">
+                                <div class="min-w-0">
+                                    <div class="text-[9px] font-mono uppercase tracking-widest" style="color:${sp.accent}">${sp.name} · Weekly Shadow Skill</div>
+                                    <div class="text-base font-black text-white cinzel leading-tight">${sp.skillName}</div>
+                                    <div class="mt-1">${statusPill}</div>
+                                </div>
+                            </div>
+
+                            <div class="bg-black/60 border border-gray-800 rounded-lg p-3 mb-3 text-[11px] text-gray-200 leading-relaxed">
+                                <div class="text-[9px] font-mono uppercase text-cyan-400 font-bold mb-1">How It Works</div>
+                                ${g.how}
+                            </div>
+
+                            <div class="mb-3">
+                                <div class="text-[9px] font-mono uppercase text-gray-400 font-bold mb-1.5">Rank Scaling</div>
+                                <div class="space-y-1">${tierRows}</div>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-2 mb-3 text-[10px]">
+                                <div class="bg-black/50 border border-gray-800 rounded p-2">
+                                    <div class="text-[8px] font-mono text-gray-500 uppercase">Duration</div>
+                                    <div class="text-gray-200 font-bold">${g.duration}</div>
+                                </div>
+                                <div class="bg-black/50 border border-gray-800 rounded p-2">
+                                    <div class="text-[8px] font-mono text-gray-500 uppercase">Cooldown</div>
+                                    <div class="text-gray-200 font-bold">${g.cooldown}</div>
+                                </div>
+                            </div>
+
+                            <div class="bg-cyan-950/35 border border-cyan-500/40 rounded-lg p-2.5 text-[10px] text-cyan-100 mb-3">
+                                <span class="font-bold text-cyan-300">💡 Pro Tip:</span> ${g.tip}
+                            </div>
+
+                            ${duelUlt ? `<div class="bg-fuchsia-950/25 border border-fuchsia-500/35 rounded-lg p-2.5 text-[10px] text-fuchsia-100 mb-3 flex items-center justify-between gap-2">
+                                <div class="min-w-0">
+                                    <div class="text-[8px] font-mono uppercase text-fuchsia-300">In Live Pet Duels (C-Rank)</div>
+                                    <div class="font-bold truncate">${duelUlt.name} · ${duelUlt.hit}% Hit · ${duelUlt.cost} EN</div>
+                                </div>
+                                <button type="button" onclick="App.PetDuel.openMoveInfo('${sp.id}','ult')" class="px-2.5 py-1 rounded bg-fuchsia-900/70 hover:bg-fuchsia-700 border border-fuchsia-400/60 text-[9px] font-bold uppercase shrink-0 cursor-pointer">View ?</button>
+                            </div>` : ''}
+
+                            <div class="grid grid-cols-2 gap-2">
+                                <button type="button" onclick="App.Pet.openGuidebook('skills','${sp.id}')" class="py-2 rounded text-[10px] font-bold uppercase tracking-wider bg-gray-800 hover:bg-gray-700 border border-gray-600 text-cyan-200 cursor-pointer">📖 Full Guidebook</button>
+                                <button type="button" onclick="App.Pet.closeModal()" class="py-2 rounded text-[10px] font-black uppercase tracking-wider bg-cyan-600 hover:bg-cyan-500 text-white cursor-pointer">Got It</button>
+                            </div>
+                        `);
+                    },
+
+                    openGuidebook(tab = 'basics', focusSpeciesId = '') {
+                        const validTabs = ['basics', 'ranks', 'skills', 'duel', 'moves'];
+                        this.guideTab = validTabs.includes(tab) ? tab : 'basics';
+                        if (focusSpeciesId) this.guideMoveSpecies = focusSpeciesId;
+                        if (!this.guideMoveSpecies) {
+                            const h = this.getCurrentHunter();
+                            this.guideMoveSpecies = (h && h.Pet && h.Pet.species) ? h.Pet.species : 'igris';
+                        }
+
+                        const tabs = [
+                            { id: 'basics', label: 'Basics' },
+                            { id: 'ranks',  label: 'Ranks' },
+                            { id: 'skills', label: 'Skills' },
+                            { id: 'duel',   label: 'Duels' },
+                            { id: 'moves',  label: 'Moves' }
+                        ];
+                        const tabHtml = tabs.map(t => {
+                            const active = this.guideTab === t.id;
+                            return `<button type="button" onclick="App.Pet.openGuidebook('${t.id}','${this.guideMoveSpecies}')" class="py-1.5 px-1 rounded text-[10px] font-black uppercase tracking-wide border transition-all cursor-pointer ${active ? 'bg-cyan-600/80 border-cyan-300 text-white shadow-[0_0_10px_rgba(0,212,255,0.35)]' : 'bg-gray-900/80 border-gray-700 text-gray-400 hover:text-white'}">${t.label}</button>`;
+                        }).join('');
+
+                        this.openModal(`
+                            <button type="button" onclick="App.Pet.closeModal()" class="absolute top-3 right-3 text-gray-400 hover:text-white bg-gray-800/80 hover:bg-red-600/80 rounded-full w-8 h-8 flex items-center justify-center cursor-pointer">&times;</button>
+                            <div class="pr-8 mb-3">
+                                <div class="system-header-box"><span class="system-bang-icon">!</span><span class="system-header-label text-xs">Shadow Pet Guidebook</span></div>
+                                <div class="text-[10px] text-gray-400 mt-1">Everything you need to raise, evolve &amp; duel your Shadow Companion.</div>
+                            </div>
+                            <div class="grid grid-cols-5 gap-1 mb-3">${tabHtml}</div>
+                            <div class="space-y-2.5 text-[11px] text-gray-200 leading-relaxed pb-1">
+                                ${this.renderGuideTab(this.guideTab, this.guideMoveSpecies)}
+                            </div>
+                            <button type="button" onclick="App.Pet.closeModal()" class="mt-4 w-full py-2 rounded bg-gray-800 hover:bg-gray-700 border border-gray-600 text-[10px] font-black uppercase tracking-widest text-white cursor-pointer">Close Guidebook</button>
+                        `);
+                    },
+
+                    renderGuideTab(tab, focusSpeciesId) {
+                        if (tab === 'basics') {
+                            return `
+                            <div class="bg-black/60 border border-cyan-500/40 rounded-lg p-3">
+                                <div class="text-[10px] font-black text-cyan-300 uppercase mb-1">1. Awakening Your Companion</div>
+                                <p class="text-[10px] text-gray-300">Reach Hunter <b class="text-white">C-Rank (250 Lifetime XP)</b> to unseal the Shadow Gate and pick <b class="text-white">1 of 6 Shadow Soldiers</b>. Once bound, your companion stays with you permanently — even if your Hunter Rank drops later.</p>
+                            </div>
+                            <div class="bg-black/60 border border-gray-800 rounded-lg p-3">
+                                <div class="text-[10px] font-black text-blue-300 uppercase mb-1">2. Feeding XP (Life Energy)</div>
+                                <p class="text-[10px] text-gray-300">Tap <b class="text-white">Feed XP</b> to convert your own <b class="text-amber-300">Seasonal XP &amp; Lifetime XP</b> into Pet XP (1:1). A red warning appears before any Hunter Rank drop. <b class="text-emerald-300">Academic EGS grades are 100% untouched.</b></p>
+                            </div>
+                            <div class="bg-black/60 border border-gray-800 rounded-lg p-3">
+                                <div class="text-[10px] font-black text-emerald-300 uppercase mb-1">3. Free Daily Pat &amp; Streak</div>
+                                <p class="text-[10px] text-gray-300">Tap your pet or <b class="text-white">Daily Pat</b> once per day for <b class="text-emerald-300">+3 to +8 free Pet XP</b> (no Hunter XP spent!). Consecutive days build your streak (+1 XP/day up to +8). Kaisel’s weekly skill doubles it for 24h.</p>
+                            </div>
+                            <div class="bg-black/60 border border-gray-800 rounded-lg p-3">
+                                <div class="text-[10px] font-black text-fuchsia-300 uppercase mb-1.5">4. Bond / Mood Tiers</div>
+                                <div class="text-[9px] text-gray-400 mb-2">Bond gently cools by ~15% per day without a pat or feed. Any care jumps it back up!</div>
+                                <div class="space-y-1 text-[9px] font-mono">
+                                    <div class="flex justify-between gap-2 bg-emerald-950/40 border border-emerald-500/40 rounded px-2 py-1"><span class="text-emerald-300 font-bold">90–100% Soulbound</span><span class="text-gray-200 text-right">+10% stats, +5% hit/crit, 1.3x Sync, 10% endure 1 HP</span></div>
+                                    <div class="flex justify-between gap-2 bg-black/50 border border-gray-700 rounded px-2 py-1"><span class="text-cyan-200 font-bold">60–89% Loyal</span><span class="text-gray-300 text-right">Normal stats (1.0x), normal Sync</span></div>
+                                    <div class="flex justify-between gap-2 bg-amber-950/30 border border-amber-500/40 rounded px-2 py-1"><span class="text-amber-300 font-bold">30–59% Wary</span><span class="text-gray-300 text-right">-8% stats, -5% hit, 0.85x Sync</span></div>
+                                    <div class="flex justify-between gap-2 bg-red-950/35 border border-red-500/40 rounded px-2 py-1"><span class="text-red-300 font-bold">&lt;30% Resting</span><span class="text-gray-300 text-right">Passive XP paused; -16% stats, no crits</span></div>
+                                </div>
+                            </div>`;
+                        }
+
+                        if (tab === 'ranks') {
+                            const sizes = { E: 'Tiny', D: 'Small', C: 'Medium', B: 'Large', A: 'Huge', S: 'Monarch' };
+                            const duelBonus = { E: 'Basic move', D: 'Guard (+1 EN)', C: 'Heavy + Ultimate', B: '+6% Mastery', A: 'Ult +10% DMG, +4% Hit', S: 'Monarch Overdrive' };
+                            return `
+                            <div class="text-[10px] text-gray-300 bg-black/50 border border-gray-800 rounded p-2.5">
+                                As your pet gains XP, its <b class="text-white">body physically grows</b>, its <b class="text-white">aura changes color</b>, and new perks &amp; duel moves unlock automatically.
+                            </div>
+                            <div class="space-y-1.5">
+                                ${this.RANKS.map(r => `
+                                <div class="bg-black/60 border rounded-lg p-2.5" style="border-color:${r.color}77;">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <div class="flex items-center gap-2">
+                                            <span class="px-1.5 py-0.5 rounded text-[10px] font-black cinzel border" style="color:${r.color}; border-color:${r.color}88; background:${r.color}22;">${r.rank}</span>
+                                            <span class="text-[10px] font-bold" style="color:${r.color}">${r.auraName}</span>
+                                        </div>
+                                        <span class="text-[9px] font-mono text-gray-400">${r.minXp.toLocaleString()}${r.nextXp ? '–' + (r.nextXp - 1).toLocaleString() : '+'} XP · Lv ${r.minLvl}+</span>
+                                    </div>
+                                    <div class="text-[10px] text-gray-200 mt-1"><b class="text-gray-400">Perk:</b> ${r.perk}</div>
+                                    <div class="text-[9px] font-mono text-gray-400 mt-0.5">Size: ${sizes[r.rank]} · Duel: <span class="text-cyan-300">${duelBonus[r.rank]}</span></div>
+                                </div>`).join('')}
+                            </div>`;
+                        }
+
+                        if (tab === 'skills') {
+                            return `
+                            <div class="text-[10px] text-gray-300 bg-black/50 border border-gray-800 rounded p-2.5">
+                                Every Shadow unlocks its unique <b class="text-fuchsia-300">Weekly Shadow Skill at Pet C-Rank (700 XP)</b> with a <b class="text-white">7-day cooldown</b>. Tap any skill to see its full tier scaling and tip.
+                            </div>
+                            <div class="space-y-1.5">
+                                ${this.SPECIES.map(s => {
+                                    const isMine = focusSpeciesId === s.id;
+                                    return `<div class="flex items-center gap-2.5 bg-black/60 border rounded-lg p-2.5 ${isMine ? 'border-cyan-400/80 shadow-[0_0_12px_rgba(0,212,255,0.2)]' : 'border-gray-800'}">
+                                        <img src="${s.src}" class="w-10 h-10 object-contain shrink-0" style="filter:drop-shadow(0 0 6px ${s.accent});" alt="${s.name}">
+                                        <div class="flex-1 min-w-0">
+                                            <div class="flex items-center gap-1.5">
+                                                <span class="text-[10px] font-black text-white cinzel">${s.name}</span>
+                                                <span class="text-[9px] font-bold" style="color:${s.accent}">${s.skillName}</span>
+                                                ${isMine ? '<span class="text-[8px] font-mono text-cyan-300">(YOU)</span>' : ''}
+                                            </div>
+                                            <div class="text-[9px] text-gray-300 mt-0.5">${s.skillDesc}</div>
+                                        </div>
+                                        <button type="button" onclick="App.Pet.openSkillInfo('${s.id}','')" class="w-7 h-7 shrink-0 rounded-full border border-cyan-500/60 bg-cyan-950/70 hover:bg-cyan-700 text-cyan-200 font-black text-xs flex items-center justify-center cursor-pointer">?</button>
+                                    </div>`;
+                                }).join('')}
+                            </div>`;
+                        }
+
+                        if (tab === 'duel') {
+                            return `
+                            <div class="bg-black/60 border border-fuchsia-500/40 rounded-lg p-3">
+                                <div class="text-[10px] font-black text-fuchsia-300 uppercase mb-1">Live Two-Phone Turn Flow</div>
+                                <ol class="text-[10px] text-gray-300 space-y-1 list-decimal list-inside">
+                                    <li>Open <b class="text-white">Pet Duel</b> &amp; challenge by exact <b class="text-cyan-300">Hunter ID</b> or <b class="text-cyan-300">QR Scan</b>.</li>
+                                    <li>Both phones enter the arena — you have <b class="text-amber-300">15s</b> to pick a move secretly.</li>
+                                    <li>Tap the <b class="text-yellow-300">Timing Ring</b> as the gold ring hits blue for bonus power!</li>
+                                    <li>Moves resolve together (Guard first, then Priority/Speed, then Burn/Bleed).</li>
+                                </ol>
+                                <div class="text-[9px] font-mono text-gray-400 mt-1.5">Timeout = auto Basic attack. 2 consecutive timeouts = forfeit.</div>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2 text-[9px]">
+                                <div class="bg-black/60 border border-gray-800 rounded p-2.5">
+                                    <div class="font-bold text-cyan-300 uppercase mb-0.5">⚡ Energy (0–3)</div>
+                                    <div class="text-gray-300">Start at 1 EN. Guard gives +1 EN. Heavy costs 1 EN, Ultimate costs 2 EN.</div>
+                                </div>
+                                <div class="bg-black/60 border border-gray-800 rounded p-2.5">
+                                    <div class="font-bold text-blue-300 uppercase mb-0.5">🛡️ Shadow Shields</div>
+                                    <div class="text-gray-300">Ranked: 2 · Friendly: 1. Cuts incoming Heavy or Ultimate DMG by <b>70%</b>.</div>
+                                </div>
+                                <div class="bg-black/60 border border-gray-800 rounded p-2.5">
+                                    <div class="font-bold text-amber-300 uppercase mb-0.5">🎯 Timing Ring</div>
+                                    <div class="text-gray-300">GREAT: +6% DMG (+4% Guard). PERFECT: +10% DMG, +3% Hit (+8% Guard).</div>
+                                </div>
+                                <div class="bg-black/60 border border-gray-800 rounded p-2.5">
+                                    <div class="font-bold text-fuchsia-300 uppercase mb-0.5">🔥 Sync / Overdrive</div>
+                                    <div class="text-gray-300">At 100%, next strike gets +18% DMG (+25% S) &amp; +8% Hit (S min 80% Hit).</div>
+                                </div>
+                            </div>
+                            <div class="bg-black/60 border border-gray-800 rounded-lg p-3">
+                                <div class="text-[10px] font-black text-emerald-300 uppercase mb-1.5">Type Matchups (+15% DMG &amp; +5% Hit)</div>
+                                <div class="grid grid-cols-2 gap-1 text-[9px] font-mono">
+                                    ${this.SPECIES.map(s => {
+                                        const arch = (window.App && App.PetDuel && App.PetDuel.ARCHETYPES) ? App.PetDuel.ARCHETYPES[s.id] : null;
+                                        const beats = arch ? arch.beats.map(b => this.getSpecies(b).name).join(', ') : '';
+                                        return `<div class="bg-gray-900/70 border border-gray-800 rounded px-2 py-1"><b style="color:${s.accent}">${s.name}</b> → <span class="text-gray-300">${beats}</span></div>`;
+                                    }).join('')}
+                                </div>
+                            </div>
+                            <div class="bg-black/60 border border-gray-800 rounded-lg p-3">
+                                <div class="text-[10px] font-black text-amber-300 uppercase mb-1">Rewards &amp; Fair-Play Rules</div>
+                                <div class="text-[10px] text-gray-300 space-y-1">
+                                    <div>• <b>Friendly Spar:</b> +3 Win / +1 Loss Pet XP (no Ranked Pts).</div>
+                                    <div>• <b>Ranked Duel:</b> +25 Win / -10 Loss Pts (min 0), +8 / +3 Pet XP. Forfeit = -15 Pts.</div>
+                                    <div>• <b>Rank-Gap Scaling:</b> When Equalized is OFF, big upsets earn +45 Pts &amp; stomps earn +5 Pts.</div>
+                                    <div>• <b>Anti-Farm Caps:</b> Max 5 rewarded duels/day per mode, max 2 vs same opponent/day, min 2 turns for Ranked Pts.</div>
+                                    <div>• <b>Equalized Arena:</b> Teacher-controlled toggle in Cloud/Mobile Command that compresses Level/Rank gaps by ~50%.</div>
+                                </div>
+                            </div>`;
+                        }
+
+                        // 'moves' tab
+                        const selId = focusSpeciesId || 'igris';
+                        const sp = this.getSpecies(selId);
+                        const moves = (window.App && App.PetDuel && App.PetDuel.MOVES) ? (App.PetDuel.MOVES[selId] || App.PetDuel.MOVES.igris) : {};
+                        const arch = (window.App && App.PetDuel && App.PetDuel.ARCHETYPES) ? App.PetDuel.ARCHETYPES[selId] : null;
+                        const picker = this.SPECIES.map(s => {
+                            const active = s.id === selId;
+                            return `<button type="button" onclick="App.Pet.openGuidebook('moves','${s.id}')" class="p-1.5 rounded border text-center cursor-pointer transition-all ${active ? 'border-cyan-400 bg-cyan-950/70' : 'border-gray-800 bg-gray-900/70 hover:border-gray-600'}">
+                                <img src="${s.src}" class="w-8 h-8 mx-auto object-contain" alt="${s.name}">
+                                <div class="text-[8px] font-bold text-white truncate mt-0.5">${s.name}</div>
+                            </button>`;
+                        }).join('');
+
+                        const moveCards = ['basic', 'guard', 'heavy', 'ult'].map(k => {
+                            const mv = moves[k];
+                            if (!mv) return '';
+                            const costLbl = mv.cost < 0 ? '+1 EN' : (mv.cost === 0 ? '0 EN' : `${mv.cost} EN`);
+                            const badgeColor = mv.type === 'ult' ? 'text-fuchsia-300 border-fuchsia-500/60 bg-fuchsia-950/60' : (mv.type === 'def' ? 'text-emerald-300 border-emerald-500/60 bg-emerald-950/60' : 'text-cyan-300 border-cyan-500/60 bg-cyan-950/60');
+                            return `<div class="flex items-center gap-2 bg-black/60 border border-gray-800 rounded-lg p-2.5">
+                                <div class="flex-1 min-w-0">
+                                    <div class="flex items-center gap-1.5 flex-wrap">
+                                        <span class="text-[11px] font-black text-white">${mv.name}</span>
+                                        <span class="text-[8px] font-mono px-1.5 py-0.5 rounded border ${badgeColor}">${mv.unlock}-Rank</span>
+                                        <span class="text-[8px] font-mono text-gray-400">${costLbl} · ${mv.hit}% Hit</span>
+                                    </div>
+                                    <div class="text-[9px] text-gray-300 mt-0.5">${mv.desc}</div>
+                                </div>
+                                <button type="button" onclick="App.PetDuel.openMoveInfo('${selId}','${mv.id}')" class="w-7 h-7 shrink-0 rounded-full border border-cyan-500/60 bg-cyan-950/70 hover:bg-cyan-700 text-cyan-200 font-black text-xs flex items-center justify-center cursor-pointer">?</button>
+                            </div>`;
+                        }).join('');
+
+                        return `
+                        <div class="grid grid-cols-6 gap-1">${picker}</div>
+                        <div class="bg-black/60 border rounded-lg p-2.5 flex items-center gap-2.5" style="border-color:${sp.accent}77;">
+                            <img src="${sp.src}" class="w-11 h-11 object-contain shrink-0" style="filter:drop-shadow(0 0 8px ${sp.accent});" alt="${sp.name}">
+                            <div class="min-w-0">
+                                <div class="text-xs font-black text-white cinzel">${sp.name} <span class="text-[9px] font-mono text-gray-400">· ${arch ? arch.role.toUpperCase() : ''}</span></div>
+                                <div class="text-[9px] text-gray-300">${arch ? arch.style : ''}</div>
+                                ${arch ? `<div class="text-[9px] font-mono text-emerald-300 mt-0.5">Strong vs: ${arch.beats.map(b => this.getSpecies(b).name).join(' & ')} (+15% DMG, +5% Hit)</div>` : ''}
+                            </div>
+                        </div>
+                        <div class="space-y-1.5">${moveCards}</div>`;
+                    },
+
                     showEvolutionModal(oldRank, newRank, pet) {
                         const sp = this.getSpecies(pet.species);
                         const info = this.getRankInfo(pet.xp);
@@ -2642,6 +3022,100 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         tank:   { basic:{id:'basic',name:'Crushing Paw',type:'atk',cost:0,hit:94,unlock:'E',desc:'1.0x heavy swipe'}, guard:{id:'guard',name:'Thick Hide',type:'def',cost:-1,hit:92,unlock:'D',desc:'-65% DMG + cleanse'}, heavy:{id:'heavy',name:'Savage Maul',type:'atk',cost:1,hit:73,unlock:'C',desc:'1.5x (+10% low HP)'}, ult:{id:'ult',name:'Primal Roar',type:'ult',cost:2,hit:78,unlock:'C',desc:'1.8x, -1 EN + 10% heal'} },
                         tusk:   { basic:{id:'basic',name:'Hex Bolt',type:'atk',cost:0,hit:93,unlock:'E',desc:'0.95x, 30% ATK↓'}, guard:{id:'guard',name:'Spirit Ward',type:'def',cost:-1,hit:90,unlock:'D',desc:'-50% DMG + 10% heal'}, heavy:{id:'heavy',name:'Hymn of Flame',type:'atk',cost:1,hit:78,unlock:'C',desc:'1.42x, inflicts Burn'}, ult:{id:'ult',name:'Gravity Well',type:'ult',cost:2,hit:82,unlock:'C',desc:'1.9x, SLOW & ACC↓ 2t'} },
                         kaisel: { basic:{id:'basic',name:'Wing Gust',type:'atk',cost:0,hit:96,unlock:'E',desc:'0.95x swift strike'}, guard:{id:'guard',name:'Shadow Drift',type:'def',cost:-1,hit:86,unlock:'D',desc:'45% Dodge / -45% DMG'}, heavy:{id:'heavy',name:'Dive Talon',type:'atk',cost:1,hit:74,unlock:'C',desc:'1.46x, +15% Evasion'}, ult:{id:'ult',name:'Tempest Descent',type:'ult',cost:2,hit:70,unlock:'C',desc:'2.0x, Priority + ACC↓'} }
+                    },
+                    ARCHETYPES: {
+                        igris:  { role: 'Striker', beats: ['tusk', 'beru'],  style: 'High ATK & SPD duelist with armor-piercing crits.' },
+                        beru:   { role: 'Striker', beats: ['kaisel', 'tusk'], style: 'Glass-cannon burst with Bleed & lifesteal.' },
+                        iron:   { role: 'Tank',    beats: ['igris', 'beru'],  style: 'Heavy DEF wall with Guard Break & Reflect.' },
+                        tank:   { role: 'Tank',    beats: ['igris', 'iron'],  style: 'Massive HP bruiser with cleanse & EN drain.' },
+                        tusk:   { role: 'Mystic',  beats: ['iron', 'tank'],   style: 'Control shaman with debuffs, Burn & heal.' },
+                        kaisel: { role: 'Ace',     beats: ['tank', 'iron'],   style: 'Fastest Shadow with Dodge & Priority strike.' }
+                    },
+                    MOVE_DETAILS: {
+                        igris: {
+                            basic: 'Clean 1.0x ATK strike with reliable 95% accuracy. Costs 0 EN — ideal for building Sync safely.',
+                            guard: 'Reduces incoming damage by 60% (+4/+8% with timing ring), restores +1 EN, and counters attackers with a 45% ATK riposte.',
+                            heavy: '1.5x ATK thrust that ignores 35% of the target’s DEF. Great against high-DEF Tanks like Iron.',
+                            ult:   'Massive 2.05x ATK strike with +20% Crit chance. Critical hits smash straight through Guard stances!'
+                        },
+                        beru: {
+                            basic: '1.05x ATK strike with a 30% chance to inflict Bleed (6% Max HP damage/turn for 2 turns).',
+                            guard: 'Cuts incoming damage by 55% (+4/+8% timing), restores +1 EN, and heals 6% of Beru’s Max HP.',
+                            heavy: 'Raw 1.68x ATK burst — one of the hardest-hitting Heavy attacks in the arena.',
+                            ult:   'Devastating 2.15x ATK finisher that heals Beru for 28% of the damage dealt.'
+                        },
+                        iron: {
+                            basic: '0.9x ATK bash with a 25% chance to lower target accuracy (ACC↓ for 2 turns).',
+                            guard: 'Strongest shield wall: cuts damage by 75% (+4/+8% timing), restores +1 EN, and boosts DEF by +15% for 2 turns.',
+                            heavy: '1.42x ATK slam with Guard Break — completely ignores enemy Guard mitigation!',
+                            ult:   '1.75x ATK strike that activates Reflect for 2 turns (returns 30% of damage taken back to attackers).'
+                        },
+                        tank: {
+                            basic: 'Solid 1.0x ATK swipe with 94% accuracy and zero Energy cost.',
+                            guard: 'Cuts damage by 65% (+4/+8% timing), restores +1 EN, and cleanses all negative effects (Bleed, Burn, ATK↓, ACC↓, Slow).',
+                            heavy: '1.5x ATK maul that hits +10% harder when Tank is below 50% HP.',
+                            ult:   '1.8x ATK roar that drains 1 EN from the opponent and heals Tank for 10% Max HP.'
+                        },
+                        tusk: {
+                            basic: '0.95x ATK curse bolt with a 30% chance to inflict ATK↓ (-10% ATK for 2 turns).',
+                            guard: 'Cuts damage by 50% (+4/+8% timing), restores +1 EN, and heals Tusk for 10% Max HP.',
+                            heavy: '1.42x ATK fire spell that guarantees Burn (5% Max HP damage/turn for 2 turns).',
+                            ult:   '1.9x ATK gravity crush that inflicts Slow (-25% SPD) and ACC↓ for 2 turns.'
+                        },
+                        kaisel: {
+                            basic: 'Quick 0.95x ATK strike with top-tier 96% accuracy.',
+                            guard: '45% chance to completely dodge the incoming attack! If hit, cuts damage by 45% (+4/+8% timing). Restores +1 EN.',
+                            heavy: '1.46x ATK dive that boosts evasion by +15% when Kaisel is faster than the opponent.',
+                            ult:   '2.0x ATK Priority attack (always strikes first!) that guarantees ACC↓ on hit.'
+                        }
+                    },
+                    openMoveInfo(speciesId, moveId) {
+                        const sp = App.Pet.getSpecies(speciesId);
+                        const mv = (this.MOVES[sp.id] || this.MOVES.igris)[moveId];
+                        if (!mv) return;
+                        const detail = (this.MOVE_DETAILS[sp.id] && this.MOVE_DETAILS[sp.id][moveId]) || mv.desc;
+                        const costLbl = mv.cost < 0 ? '+1 EN (Gains Energy)' : (mv.cost === 0 ? '0 EN (Free)' : `${mv.cost} EN`);
+                        const typeLbl = mv.type === 'ult' ? 'ULTIMATE ATTACK' : (mv.type === 'def' ? 'DEFENSE / GUARD' : 'ATTACK');
+                        const shieldNote = (mv.type === 'ult' || mv.cost === 1)
+                            ? 'Can be blocked by an opponent’s Shadow Shield (-70% DMG).'
+                            : (mv.type === 'def' ? 'Resolves before attacks and builds Energy & Sync.' : 'Bypasses Shadow Shields (cannot be shielded).');
+                        const inActiveDuel = Boolean(this.match && this.match.status === 'active');
+
+                        App.Pet.openModal(`
+                            <button type="button" onclick="App.Pet.closeModal()" class="absolute top-3 right-3 text-gray-400 hover:text-white bg-gray-800/80 hover:bg-red-600/80 rounded-full w-8 h-8 flex items-center justify-center cursor-pointer">&times;</button>
+                            <div class="flex items-center gap-3 mb-3 pr-8">
+                                <img src="${sp.src}" class="w-12 h-12 object-contain shrink-0" style="filter:drop-shadow(0 0 8px ${sp.accent});" alt="${sp.name}">
+                                <div class="min-w-0">
+                                    <div class="text-[9px] font-mono uppercase tracking-widest" style="color:${sp.accent}">${sp.name} · ${typeLbl}</div>
+                                    <div class="text-base font-black text-white cinzel leading-tight">${mv.name}</div>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-3 gap-1.5 mb-3 text-center text-[10px]">
+                                <div class="bg-black/60 border border-gray-800 rounded p-2">
+                                    <div class="text-[8px] font-mono text-gray-500">UNLOCK</div>
+                                    <div class="font-bold text-cyan-300">${mv.unlock}-Rank</div>
+                                </div>
+                                <div class="bg-black/60 border border-gray-800 rounded p-2">
+                                    <div class="text-[8px] font-mono text-gray-500">HIT %</div>
+                                    <div class="font-bold text-amber-300">${mv.hit}%</div>
+                                </div>
+                                <div class="bg-black/60 border border-gray-800 rounded p-2">
+                                    <div class="text-[8px] font-mono text-gray-500">ENERGY</div>
+                                    <div class="font-bold text-emerald-300">${costLbl.split(' ')[0]} ${costLbl.split(' ')[1] || ''}</div>
+                                </div>
+                            </div>
+                            <div class="bg-black/60 border border-gray-800 rounded-lg p-3 text-[11px] text-gray-200 leading-relaxed mb-2.5">
+                                <div class="text-[9px] font-mono uppercase text-cyan-400 font-bold mb-1">Mechanics</div>
+                                ${detail}
+                            </div>
+                            <div class="bg-cyan-950/30 border border-cyan-500/35 rounded-lg p-2.5 text-[10px] text-cyan-100 mb-3 space-y-1">
+                                <div>• <b>Shield Rule:</b> ${shieldNote}</div>
+                                <div>• <b>Timing Ring:</b> GREAT +6% DMG (+4% Guard) · PERFECT +10% DMG, +3% Hit (+8% Guard).</div>
+                                ${mv.type === 'ult' ? '<div>• <b>A/S-Rank Bonus:</b> Ultimates gain +10% DMG &amp; +4% Hit at A/S-Rank!</div>' : ''}
+                            </div>
+                            ${inActiveDuel ? '<div class="text-[9px] font-mono text-amber-300 text-center mb-2">⏱ Note: The 15s duel timer is still running!</div>' : ''}
+                            <button type="button" onclick="App.Pet.closeModal()" class="w-full py-2 rounded bg-cyan-600 hover:bg-cyan-500 text-white text-[10px] font-black uppercase tracking-widest cursor-pointer">${inActiveDuel ? 'Back to Duel' : 'Close'}</button>
+                        `);
                     },
                     RANK_ORD: { E:0, D:1, C:2, B:3, A:4, S:5 },
                     pollTimer: null,
@@ -2735,6 +3209,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         const c = document.getElementById('pet-duel-content');
                         c.innerHTML = `
                             <div class="system-panel rounded-sm p-5 relative">
+                                <button type="button" onclick="App.Pet.openGuidebook('duel')" class="absolute top-3 left-3 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[9px] font-bold uppercase tracking-wider bg-cyan-950/70 hover:bg-cyan-800/70 text-cyan-200 border border-cyan-500/50 cursor-pointer">📖 Guide</button>
                                 <button type="button" onclick="App.PetDuel.hideOverlay()" class="absolute top-3 right-3 text-gray-400 hover:text-white bg-gray-800/80 hover:bg-red-600/80 rounded-full w-8 h-8 flex items-center justify-center">&times;</button>
                                 <div class="text-center mb-4">
                                     <div class="system-header-box justify-center"><span class="system-bang-icon">!</span><span class="system-header-label text-xs">Shadow Pet Duel</span></div>
@@ -2909,17 +3384,20 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                             const canAfford = mv.cost <= 0 || me.energy >= mv.cost;
                             const disabled = locked || !unlocked || !canAfford;
                             const costLbl = mv.cost < 0 ? '+1 EN' : (mv.cost === 0 ? '0 EN' : `${mv.cost} EN`);
-                            return `<button type="button" ${disabled ? 'disabled' : ''} onclick="App.PetDuel.pickMove('${mv.id}')"
-                                class="p-2 rounded border text-left transition-all ${disabled ? 'bg-gray-900/60 border-gray-800 text-gray-600 cursor-not-allowed' : mv.type==='ult' ? 'bg-fuchsia-950/70 hover:bg-fuchsia-800/70 border-fuchsia-400 text-white cursor-pointer' : mv.type==='def' ? 'bg-emerald-950/60 hover:bg-emerald-800/60 border-emerald-400 text-white cursor-pointer' : 'bg-blue-950/60 hover:bg-blue-800/60 border-cyan-400 text-white cursor-pointer'}">
-                                <div class="flex justify-between items-center text-[10px] font-black uppercase">
-                                    <span class="truncate">${unlocked ? mv.name : `🔒 ${mv.unlock}-Rank`}</span>
-                                    <span class="font-mono text-[9px] ml-1 shrink-0">${unlocked ? `${mv.hit}%` : ''}</span>
-                                </div>
-                                <div class="flex justify-between text-[8px] mt-0.5 opacity-85">
-                                    <span class="truncate">${unlocked ? mv.desc : 'Locked'}</span>
-                                    <span class="font-mono ml-1 shrink-0">${unlocked ? costLbl : ''}</span>
-                                </div>
-                            </button>`;
+                            return `<div class="relative">
+                                <button type="button" ${disabled ? 'disabled' : ''} onclick="App.PetDuel.pickMove('${mv.id}')"
+                                    class="w-full p-2 ${unlocked ? 'pr-8' : ''} rounded border text-left transition-all ${disabled ? 'bg-gray-900/60 border-gray-800 text-gray-600 cursor-not-allowed' : mv.type==='ult' ? 'bg-fuchsia-950/70 hover:bg-fuchsia-800/70 border-fuchsia-400 text-white cursor-pointer' : mv.type==='def' ? 'bg-emerald-950/60 hover:bg-emerald-800/60 border-emerald-400 text-white cursor-pointer' : 'bg-blue-950/60 hover:bg-blue-800/60 border-cyan-400 text-white cursor-pointer'}">
+                                    <div class="flex justify-between items-center text-[10px] font-black uppercase">
+                                        <span class="truncate">${unlocked ? mv.name : `🔒 ${mv.unlock}-Rank`}</span>
+                                        <span class="font-mono text-[9px] ml-1 shrink-0">${unlocked ? `${mv.hit}%` : ''}</span>
+                                    </div>
+                                    <div class="flex justify-between text-[8px] mt-0.5 opacity-85">
+                                        <span class="truncate">${unlocked ? mv.desc : 'Locked'}</span>
+                                        <span class="font-mono ml-1 shrink-0">${unlocked ? costLbl : ''}</span>
+                                    </div>
+                                </button>
+                                ${unlocked ? `<button type="button" onclick="event.stopPropagation(); App.PetDuel.openMoveInfo('${me.species}','${mv.id}')" title="Explain ${mv.name}" aria-label="Explain ${mv.name}" class="absolute top-1/2 -translate-y-1/2 right-1.5 w-6 h-6 rounded-full border border-cyan-400/70 bg-slate-950/90 hover:bg-cyan-700 text-cyan-200 font-black text-[10px] flex items-center justify-center cursor-pointer z-10">?</button>` : ''}
+                            </div>`;
                         }).join('');
 
                         const c = document.getElementById('pet-duel-content');
