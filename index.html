@@ -1,5 +1,6 @@
 <!--
 CHANGELOG:
+v2.1.5 - 2026-12-21 - Fix & UX Update - Live Duel Invite Notifications/Countdown & Single-Pet Skill Preview: Added live countdown timers for challenger waiting screen & incoming challenge banner, immediate & visibility-aware polling, stale-session auth notice, z-[93] invite popup with vibration/toast, auto-expiry handling, and made the chosen pet's Weekly Shadow Skill readable (locked until C-Rank) in the picker, Pet Card, (?) popup, and Guidebook Skills tab without revealing other pets' skills.
 v2.1.4 - 2026-12-21 - UX Fix - Edgemost Exit Swipe Prompt Sync: Edgemost inward swipes (left/right <=28px edge) now trigger 'Swipe again from edge to exit'; swiping again only exits while that prompt is visibly active, and otherwise simply shows the prompt again without exiting.
 v2.1.3 - 2026-12-21 - Balance Update - Lowered Pet EXP Curve: Updated Pet Rank thresholds to E(0), D(120), C(350), B(700), A(1,200), S(1,900) across the Pet Card, skill unlock notices, and Guidebook.
 v2.1.2 - 2026-12-21 - UI/UX Update - Responsive Academic Performance & Pet Card Layout: Placed the Shadow Companion (Pet) card directly below Academic Performance on mobile, and arranged both cards side-by-side in a balanced 2-column grid beneath the Hunter Status card on desktop/larger screens.
@@ -1230,7 +1231,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
 
     <!-- INCOMING PET DUEL CHALLENGE BANNER -->
     <div id="pet-duel-invite-overlay"
-        class="hidden fixed inset-0 z-[90] system-modal-backdrop backdrop-blur-md flex items-center justify-center px-4 safe-modal overflow-y-auto">
+        class="hidden fixed inset-0 z-[93] system-modal-backdrop backdrop-blur-md flex items-center justify-center px-4 safe-modal overflow-y-auto">
         <div id="pet-duel-invite-content" class="system-panel rounded-sm w-full max-w-sm p-5 text-center animate-fade-in-up"></div>
     </div>
 
@@ -2442,14 +2443,18 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                                             </div>
                                             <div class="text-[9px] text-gray-500 mt-1 text-center">${sp.skillDesc}</div>
                                             ` : `
-                                            <div class="text-center text-[9px] font-mono text-gray-500 py-1.5 px-2 rounded bg-gray-900/60 border border-gray-800">🔒 Shadow Skill unlocks at Pet C-Rank (350 XP)</div>
+                                            <div class="flex items-stretch gap-1.5">
+                                                <div class="flex-1 text-center text-[9px] font-mono text-gray-400 py-1.5 px-2 rounded bg-gray-900/60 border border-gray-800 flex items-center justify-center">🔒 <span class="text-gray-200 font-bold ml-1">${sp.skillName}</span>&nbsp;(usable at C-Rank)</div>
+                                                <button type="button" onclick="App.Pet.openSkillInfo('${sp.id}', '${info.rank}')" title="Preview ${sp.skillName}" aria-label="Explain ${sp.skillName}" class="w-9 shrink-0 rounded border border-cyan-500/60 bg-cyan-950/70 hover:bg-cyan-700/80 text-cyan-200 font-black text-xs flex items-center justify-center transition-all cursor-pointer">?</button>
+                                            </div>
+                                            <div class="text-[9px] text-gray-500 mt-1 text-center">${sp.skillDesc}</div>
                                             `}
                                         </div>
                                         ${info.canSwap ? `<button type="button" onclick="App.Pet.openAdoptModal(true)" class="mt-2 w-full py-1.5 rounded text-[9px] font-bold uppercase tracking-widest bg-yellow-950/60 hover:bg-yellow-900/70 text-yellow-300 border border-yellow-500/50 cursor-pointer">👑 Shadow Swap (S-Rank)</button>` : ''}
                                         ` : `
                                         <div class="mt-2 flex items-center justify-between gap-2 bg-black/50 border border-gray-800 rounded px-2.5 py-1.5">
-                                            <div class="text-[9px] font-mono text-gray-300 truncate">${skillUnlocked ? `⚡ ${sp.skillName}` : '🔒 Shadow Skill (Unlocks at C-Rank)'}</div>
-                                            ${skillUnlocked ? `<button type="button" onclick="App.Pet.openSkillInfo('${sp.id}', '${info.rank}')" title="Explain ${sp.skillName}" aria-label="Explain ${sp.skillName}" class="w-6 h-6 shrink-0 rounded-full border border-cyan-500/60 bg-cyan-950/70 hover:bg-cyan-700/80 text-cyan-200 font-black text-[10px] flex items-center justify-center cursor-pointer">?</button>` : ''}
+                                            <div class="text-[9px] font-mono text-gray-300 truncate">${skillUnlocked ? `⚡ ${sp.skillName}` : `🔒 ${sp.skillName} (C-Rank)`}</div>
+                                            <button type="button" onclick="App.Pet.openSkillInfo('${sp.id}', '${info.rank}')" title="Explain ${sp.skillName}" aria-label="Explain ${sp.skillName}" class="w-6 h-6 shrink-0 rounded-full border border-cyan-500/60 bg-cyan-950/70 hover:bg-cyan-700/80 text-cyan-200 font-black text-[10px] flex items-center justify-center cursor-pointer">?</button>
                                         </div>
                                         `}
                                     </div>
@@ -2495,11 +2500,11 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                                 <div class="text-[11px] text-gray-300 mt-1">${isSwap ? 'Keep all XP, Rank, Streak & cooldowns while changing your Shadow.' : 'Select one Shadow Soldier to emerge from your shadow.'}</div>
                             </div>
                             <div class="grid grid-cols-3 gap-2 mb-3">${cards}</div>
-                            <div id="pet-pick-detail" data-is-swap="${isSwap ? '1' : '0'}" class="text-[10px] bg-black/60 border border-cyan-900/60 rounded p-2.5 mb-3 text-center relative ${isSwap ? 'pr-9' : ''}">
-                                ${isSwap
-                                    ? `<div class="font-bold text-cyan-300 uppercase">Skill: ${sp.skillName}</div><div class="text-gray-300 mt-0.5">${sp.skillDesc}</div><button type="button" onclick="App.Pet.openSkillInfo('${sp.id}', 'S')" title="Explain ${sp.skillName}" class="absolute top-1/2 -translate-y-1/2 right-2 w-6 h-6 rounded-full border border-cyan-500/60 bg-cyan-950/80 hover:bg-cyan-700 text-cyan-200 font-black text-[10px] flex items-center justify-center cursor-pointer">?</button>`
-                                    : `<div class="font-bold text-cyan-300 uppercase">${sp.name} · ${sp.title}</div><div class="text-gray-400 mt-0.5">🔒 Unique Shadow Skill unlocks at Pet C-Rank (350 XP).</div>`
-                                }
+                            <div id="pet-pick-detail" data-is-swap="${isSwap ? '1' : '0'}" class="text-[10px] bg-black/60 border border-cyan-900/60 rounded p-2.5 mb-3 text-center relative pr-9">
+                                <div class="font-bold text-cyan-300 uppercase">${isSwap ? `Skill: ${sp.skillName}` : `Weekly Skill: ${sp.skillName}`}</div>
+                                <div class="text-gray-300 mt-0.5">${sp.skillDesc}</div>
+                                ${isSwap ? '' : `<div class="text-[9px] text-amber-300 font-mono mt-1">🔒 Unlocks for use at Pet C-Rank (350 XP)</div>`}
+                                <button type="button" onclick="App.Pet.openSkillInfo('${sp.id}', '${isSwap ? 'S' : 'E'}')" title="Explain ${sp.skillName}" class="absolute top-1/2 -translate-y-1/2 right-2 w-6 h-6 rounded-full border border-cyan-500/60 bg-cyan-950/80 hover:bg-cyan-700 text-cyan-200 font-black text-[10px] flex items-center justify-center cursor-pointer">?</button>
                             </div>
                             <label class="block text-[10px] text-gray-400 uppercase font-bold mb-1">Companion Nickname (Optional)</label>
                             <input id="pet-adopt-name" type="text" maxlength="18" placeholder="${sp.name}" class="w-full bg-black/80 border border-gray-700 focus:border-cyan-400 rounded px-3 py-2 text-sm text-white outline-none mb-4">
@@ -2519,9 +2524,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         const detail = document.getElementById('pet-pick-detail');
                         if (detail) {
                             const isSwap = detail.getAttribute && detail.getAttribute('data-is-swap') === '1';
-                            detail.innerHTML = isSwap
-                                ? `<div class="font-bold text-cyan-300 uppercase">Skill: ${sp.skillName}</div><div class="text-gray-300 mt-0.5">${sp.skillDesc}</div><button type="button" onclick="App.Pet.openSkillInfo('${sp.id}', 'S')" title="Explain ${sp.skillName}" class="absolute top-1/2 -translate-y-1/2 right-2 w-6 h-6 rounded-full border border-cyan-500/60 bg-cyan-950/80 hover:bg-cyan-700 text-cyan-200 font-black text-[10px] flex items-center justify-center cursor-pointer">?</button>`
-                                : `<div class="font-bold text-cyan-300 uppercase">${sp.name} · ${sp.title}</div><div class="text-gray-400 mt-0.5">🔒 Unique Shadow Skill unlocks at Pet C-Rank (350 XP).</div>`;
+                            detail.innerHTML = `<div class="font-bold text-cyan-300 uppercase">${isSwap ? `Skill: ${sp.skillName}` : `Weekly Skill: ${sp.skillName}`}</div><div class="text-gray-300 mt-0.5">${sp.skillDesc}</div>${isSwap ? '' : '<div class="text-[9px] text-amber-300 font-mono mt-1">🔒 Unlocks for use at Pet C-Rank (350 XP)</div>'}<button type="button" onclick="App.Pet.openSkillInfo('${sp.id}', '${isSwap ? 'S' : 'E'}')" title="Explain ${sp.skillName}" class="absolute top-1/2 -translate-y-1/2 right-2 w-6 h-6 rounded-full border border-cyan-500/60 bg-cyan-950/80 hover:bg-cyan-700 text-cyan-200 font-black text-[10px] flex items-center justify-center cursor-pointer">?</button>`;
                         }
                         const nameInput = document.getElementById('pet-adopt-name');
                         if (nameInput) nameInput.placeholder = sp.name;
@@ -2757,20 +2760,6 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         const info = ownPet ? this.getRankInfo(ownPet.xp) : null;
                         const rank = currentRankOverride || (info ? info.rank : '');
                         const isUnlocked = rank ? (rank !== 'E' && rank !== 'D') : false;
-                        if (!isUnlocked) {
-                            const need = (ownPet && info) ? Math.max(0, 350 - info.xp) : 350;
-                            this.openModal(`
-                                <button type="button" onclick="App.Pet.closeModal()" class="absolute top-3 right-3 text-gray-400 hover:text-white bg-gray-800/80 hover:bg-red-600/80 rounded-full w-8 h-8 flex items-center justify-center cursor-pointer">&times;</button>
-                                <div class="text-center py-4">
-                                    <div class="text-3xl mb-2">🔒</div>
-                                    <div class="text-sm font-black text-white cinzel uppercase">Shadow Skill Locked</div>
-                                    <div class="text-[11px] text-gray-300 mt-1.5">This companion’s unique Weekly Shadow Skill unlocks at <b class="text-cyan-300">Pet C-Rank (350 XP)</b>.</div>
-                                    ${ownPet ? `<div class="text-[10px] font-mono text-gray-400 mt-1">Need ${need} more Pet XP to reveal it.</div>` : ''}
-                                    <button type="button" onclick="App.Pet.closeModal()" class="mt-4 w-full py-2 rounded text-[10px] font-black uppercase tracking-wider bg-cyan-600 hover:bg-cyan-500 text-white cursor-pointer">Close</button>
-                                </div>
-                            `);
-                            return;
-                        }
                         const cdMs = ownPet ? this.getCooldownRemaining(ownPet) : 0;
 
                         let statusPill = `<span class="inline-block px-2 py-0.5 rounded-full text-[9px] font-mono bg-blue-950/70 border border-blue-400/50 text-blue-200">Unlocks at Pet C-Rank (350 XP)</span>`;
@@ -2833,7 +2822,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                                 <span class="font-bold text-cyan-300">💡 Pro Tip:</span> ${g.tip}
                             </div>
 
-                            ${duelUlt ? `<div class="bg-fuchsia-950/25 border border-fuchsia-500/35 rounded-lg p-2.5 text-[10px] text-fuchsia-100 mb-3 flex items-center justify-between gap-2">
+                            ${(isUnlocked && duelUlt) ? `<div class="bg-fuchsia-950/25 border border-fuchsia-500/35 rounded-lg p-2.5 text-[10px] text-fuchsia-100 mb-3 flex items-center justify-between gap-2">
                                 <div class="min-w-0">
                                     <div class="text-[8px] font-mono uppercase text-fuchsia-300">In Live Pet Duels (C-Rank)</div>
                                     <div class="font-bold truncate">${duelUlt.name} · ${duelUlt.hit}% Hit · ${duelUlt.cost} EN</div>
@@ -2944,18 +2933,11 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                             const g = this.SKILL_GUIDES[sp.id];
                             const hunter = this.getCurrentHunter();
                             const ownPet = (hunter && hunter.Pet && hunter.Pet.species === sp.id) ? hunter.Pet : null;
-                            const rank = ownPet ? this.getRankInfo(ownPet.xp).rank : '';
+                            const rank = ownPet ? this.getRankInfo(ownPet.xp).rank : 'E';
                             const unlocked = Boolean(rank && rank !== 'E' && rank !== 'D');
-                            if (!unlocked) {
-                                const need = ownPet ? Math.max(0, 350 - this.getRankInfo(ownPet.xp).xp) : 350;
-                                return `<div class="bg-black/60 border border-gray-800 rounded-lg p-5 text-center">
-                                    <div class="text-2xl mb-1.5">🔒</div>
-                                    <div class="text-sm font-black text-gray-300 cinzel uppercase">Skill Locked</div>
-                                    <div class="text-[10px] text-gray-400 mt-1.5">Evolve <b class="text-white">${sp.name}</b> to <b class="text-cyan-300">Pet C-Rank (350 XP)</b> to reveal its Weekly Shadow Skill.${ownPet ? ` (${need} XP remaining)` : ''}</div>
-                                </div>`;
-                            }
-                            const activeTierKey = (rank === 'S') ? 'S' : ((rank === 'B' || rank === 'A') ? 'B–A' : 'C');
-                            const maxTierIdx = (rank === 'S') ? 2 : ((rank === 'B' || rank === 'A') ? 1 : 0);
+                            const needXp = ownPet ? Math.max(0, 350 - this.getRankInfo(ownPet.xp).xp) : 350;
+                            const activeTierKey = unlocked ? ((rank === 'S') ? 'S' : ((rank === 'B' || rank === 'A') ? 'B–A' : 'C')) : '';
+                            const maxTierIdx = unlocked ? ((rank === 'S') ? 2 : ((rank === 'B' || rank === 'A') ? 1 : 0)) : 0;
                             return `
                             <div class="bg-black/60 border rounded-lg p-3" style="border-color:${sp.accent}77;">
                                 <div class="flex items-center gap-3 mb-2.5">
@@ -2963,7 +2945,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                                     <div class="min-w-0">
                                         <div class="text-[9px] font-mono uppercase" style="color:${sp.accent}">${sp.name} · Weekly Shadow Skill</div>
                                         <div class="text-sm font-black text-white cinzel">${sp.skillName}</div>
-                                        <div class="text-[9px] font-mono text-gray-400">7-day cooldown</div>
+                                        <div class="text-[9px] font-mono ${unlocked ? 'text-emerald-300' : 'text-amber-300'}">${unlocked ? '● Unlocked · 7-day cooldown' : `🔒 Unlocks for use at Pet C-Rank (350 XP${ownPet ? `, ${needXp} XP left` : ''})`}</div>
                                     </div>
                                 </div>
                                 <p class="text-[10px] text-gray-200 leading-relaxed mb-2.5">${g.how}</p>
@@ -3232,7 +3214,11 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                     RANK_ORD: { E:0, D:1, C:2, B:3, A:4, S:5 },
                     pollTimer: null,
                     countdownTimer: null,
+                    waitTimer: null,
+                    inviteTimer: null,
                     ringTimer: null,
+                    authWarned: false,
+                    _visBound: false,
                     match: null,
                     mode: 'friendly',
                     lastRenderedTurn: 0,
@@ -3260,23 +3246,43 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                             if (document.hidden) return;
                             const hid = this.getSelfId();
                             if (!hid) return;
+                            const st = App.API.getSessionToken ? App.API.getSessionToken() : '';
+                            if (!st) {
+                                if (!this.authWarned && App.state.isLoggedIn && App.UI) {
+                                    this.authWarned = true;
+                                    App.UI.showToast('Re-log in once to enable live Pet Duel invites.', false);
+                                }
+                                return;
+                            }
+                            this.authWarned = false;
                             const activeMatchId = this.match && (this.match.status === 'pending' || this.match.status === 'active') ? this.match.matchId : '';
                             try {
-                                const st = App.API.getSessionToken ? App.API.getSessionToken() : '';
-                                if (!st) return;
                                 const url = `${API_URL}?op=pollDuel&hunterId=${encodeURIComponent(hid)}&sessionToken=${encodeURIComponent(st)}${activeMatchId ? '&matchId=' + encodeURIComponent(activeMatchId) : ''}&_t=${Date.now()}`;
                                 const res = await fetch(url);
                                 if (!res.ok) return;
                                 const data = await res.json();
+                                if (data.status === 'auth_required') {
+                                    if (App.API.setSessionToken) App.API.setSessionToken('');
+                                    if (!this.authWarned && App.UI) {
+                                        this.authWarned = true;
+                                        App.UI.showToast('Session expired — log in again for live Pet Duels.', true);
+                                    }
+                                    return;
+                                }
                                 if (data.status !== 'success') return;
                                 if (data.match) {
                                     this.handleMatchUpdate(data.match);
                                 } else if (data.invite && data.invite.matchId !== this.lastInviteId && !this.match) {
-                                    this.showIncomingInvite(data.invite);
+                                    this.showIncomingInvite(data.invite, data.serverNow);
                                 }
                             } catch (e) {}
                         };
-                        this.pollTimer = setInterval(tick, 3500);
+                        if (!this._visBound) {
+                            this._visBound = true;
+                            document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+                        }
+                        tick();
+                        this.pollTimer = setInterval(tick, 3000);
                     },
 
                     startFastPoll() {
@@ -3307,6 +3313,8 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         const ov = document.getElementById('pet-duel-overlay');
                         if (ov) ov.classList.add('hidden');
                         if (this.countdownTimer) { clearInterval(this.countdownTimer); this.countdownTimer = null; }
+                        if (this.waitTimer) { clearInterval(this.waitTimer); this.waitTimer = null; }
+                        if (this.inviteTimer) { clearInterval(this.inviteTimer); this.inviteTimer = null; }
                         if (this.ringTimer) { clearInterval(this.ringTimer); this.ringTimer = null; }
                         this.inLobby = false;
                         this.initPolling();
@@ -3393,7 +3401,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                             if (res.status !== 'success') return App.UI.showToast(res.message || 'Challenge failed.', true);
                             this.match = { matchId: res.matchId, status: 'pending', mode: this.mode, equalized: res.invite.equalized, invite: res.invite };
                             if (res.rewardNotice) App.UI.showToast(res.rewardNotice, false);
-                            this.renderWaiting(res.invite);
+                            this.renderWaiting(res.invite, res.serverNow);
                             this.startFastPoll();
                         } catch (e) {
                             App.UI.showToast(e.message || 'Connection error.', true);
@@ -3403,41 +3411,79 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         }
                     },
 
-                    renderWaiting(invite) {
+                    renderWaiting(invite, serverNow) {
                         this.showOverlay();
+                        if (this.waitTimer) { clearInterval(this.waitTimer); this.waitTimer = null; }
+                        const skew = serverNow ? (Number(serverNow) - Date.now()) : 0;
+                        const expAt = Number(invite.expiresAt) || (Date.now() + skew + 45000);
+                        const getRem = () => Math.max(0, Math.ceil((expAt - (Date.now() + skew)) / 1000));
                         const c = document.getElementById('pet-duel-content');
                         c.innerHTML = `
                             <div class="system-panel rounded-sm p-6 text-center">
                                 <div class="system-header-box justify-center"><span class="system-bang-icon">!</span><span class="system-header-label text-xs">Challenge Sent</span></div>
                                 <div class="text-sm font-bold text-white mt-3">Waiting for <span class="text-cyan-300">${App.Helpers.escHtml(invite.toName || invite.toId)}</span> to accept...</div>
-                                <div class="text-[10px] font-mono text-gray-400 mt-1 mb-5">${invite.mode.toUpperCase()} · Equalized: ${invite.equalized ? 'ON' : 'OFF'} · Expires in 45s</div>
+                                <div class="text-[10px] font-mono text-gray-400 mt-1 mb-5">${invite.mode.toUpperCase()} · Equalized: ${invite.equalized ? 'ON' : 'OFF'} · Expires in <span id="duel-wait-timer" class="text-amber-300 font-bold">${getRem()}s</span></div>
                                 <div class="w-10 h-10 border-4 border-cyan-400 border-t-transparent rounded-full animate-spin mx-auto mb-5"></div>
                                 <button type="button" onclick="App.PetDuel.cancelMatch()" class="px-6 py-2 rounded border border-gray-600 text-gray-300 hover:text-white text-xs font-bold uppercase cursor-pointer">Cancel</button>
                             </div>
                         `;
+                        this.waitTimer = setInterval(() => {
+                            const rem = getRem();
+                            const el = document.getElementById('duel-wait-timer');
+                            if (el) {
+                                el.textContent = `${rem}s`;
+                                if (rem <= 10) el.className = 'text-red-400 font-bold animate-pulse';
+                            }
+                            if (rem <= 0) {
+                                clearInterval(this.waitTimer);
+                                this.waitTimer = null;
+                                if (this.match && this.match.status === 'pending') {
+                                    App.UI.showToast('Duel challenge expired (no response).', true);
+                                    this.match = null;
+                                    this.hideOverlay();
+                                }
+                            }
+                        }, 500);
                     },
 
-                    showIncomingInvite(inv) {
+                    showIncomingInvite(inv, serverNow) {
                         this.lastInviteId = inv.matchId;
+                        if (this.inviteTimer) { clearInterval(this.inviteTimer); this.inviteTimer = null; }
                         const ov = document.getElementById('pet-duel-invite-overlay');
                         const c = document.getElementById('pet-duel-invite-content');
                         if (!ov || !c) return;
+                        const skew = serverNow ? (Number(serverNow) - Date.now()) : 0;
+                        const expAt = Number(inv.expiresAt) || (Date.now() + skew + 45000);
+                        const getRem = () => Math.max(0, Math.ceil((expAt - (Date.now() + skew)) / 1000));
                         const sp = App.Pet.getSpecies(inv.fromPetSpecies);
                         c.innerHTML = `
                             <div class="system-header-box justify-center"><span class="system-bang-icon">!</span><span class="system-header-label text-xs">Duel Challenge!</span></div>
                             <img src="${sp.src}" class="w-16 h-16 mx-auto object-contain my-2" alt="">
                             <div class="text-sm font-black text-white cinzel">${App.Helpers.escHtml(inv.fromName)}</div>
                             <div class="text-[11px] text-cyan-300 font-mono">${App.Helpers.escHtml(inv.fromPetName)} (${inv.fromPetRank}-Rank)</div>
-                            <div class="text-[10px] text-gray-400 font-mono mt-1 mb-4">${inv.mode.toUpperCase()} · Equalized: ${inv.equalized ? 'ON' : 'OFF'}</div>
+                            <div class="text-[10px] text-gray-400 font-mono mt-1 mb-4">${inv.mode.toUpperCase()} · Equalized: ${inv.equalized ? 'ON' : 'OFF'} · <span id="duel-inv-timer" class="text-amber-300 font-bold">${getRem()}s</span></div>
                             <div class="grid grid-cols-2 gap-3">
                                 <button type="button" onclick="App.PetDuel.respond('${inv.matchId}', false)" class="py-2.5 rounded border border-gray-600 text-gray-300 hover:text-white text-xs font-bold uppercase cursor-pointer">Decline</button>
                                 <button type="button" onclick="App.PetDuel.respond('${inv.matchId}', true)" class="py-2.5 rounded bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-black uppercase border border-cyan-300 cursor-pointer">Accept Duel</button>
                             </div>
                         `;
                         ov.classList.remove('hidden');
+                        try { if (navigator.vibrate) navigator.vibrate([120, 60, 120]); } catch (e) {}
+                        if (App.UI) App.UI.showToast(`⚔ Duel Challenge from ${inv.fromName}!`);
+                        this.inviteTimer = setInterval(() => {
+                            const rem = getRem();
+                            const el = document.getElementById('duel-inv-timer');
+                            if (el) el.textContent = `${rem}s`;
+                            if (rem <= 0) {
+                                clearInterval(this.inviteTimer);
+                                this.inviteTimer = null;
+                                ov.classList.add('hidden');
+                            }
+                        }, 500);
                     },
 
                     async respond(matchId, accept) {
+                        if (this.inviteTimer) { clearInterval(this.inviteTimer); this.inviteTimer = null; }
                         document.getElementById('pet-duel-invite-overlay')?.classList.add('hidden');
                         try {
                             const res = await App.API.postAction('petDuelRespond', { matchId, hunterId: this.getSelfId(), accept });
@@ -3463,13 +3509,15 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                     handleMatchUpdate(m) {
                         const prevStatus = this.match ? this.match.status : '';
                         this.match = m;
-                        if (m.status === 'declined') {
-                            App.UI.showToast('Duel challenge was declined or cancelled.', true);
+                        if (m.status === 'declined' || m.status === 'expired') {
+                            if (this.waitTimer) { clearInterval(this.waitTimer); this.waitTimer = null; }
+                            App.UI.showToast(m.status === 'expired' ? 'Duel challenge expired (no response).' : 'Duel challenge was declined or cancelled.', true);
                             this.match = null;
                             this.hideOverlay();
                             return;
                         }
                         if (m.status === 'active') {
+                            if (this.waitTimer) { clearInterval(this.waitTimer); this.waitTimer = null; }
                             if (prevStatus !== 'active' || m.turn !== this.lastRenderedTurn) {
                                 this.pickedMoveId = null;
                                 this.timingBonus = 0;
@@ -4181,6 +4229,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                             document.getElementById('auth-login-password').value = '';
                             this.close();
                             App.Profile.login(res.hunterId);
+                            if (App.PetDuel) App.PetDuel.initPolling();
                         } catch (err) {
                             console.error(err);
                             this.setStatus(err.message || 'Connection error. Please try again.', true);
@@ -4242,6 +4291,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                             await App.API.refreshData();
                             this.close();
                             App.Profile.login(res.hunterId);
+                            if (App.PetDuel) App.PetDuel.initPolling();
                             App.License.open(res.hunterId, { isNewRegistration: true });
                         } catch (err) {
                             console.error(err);
