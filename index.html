@@ -1,5 +1,6 @@
 <!--
 CHANGELOG:
+v2.1.2 - 2026-12-21 - UI/UX Update - Responsive Academic Performance & Pet Card Layout: Placed the Shadow Companion (Pet) card directly below Academic Performance on mobile, and arranged both cards side-by-side in a balanced 2-column grid beneath the Hunter Status card on desktop/larger screens.
 v2.1.1 - 2026-12-21 - New Feature - Ranked Pet Duel Hunter Rewards & Prestige Badges: Displays First Ranked Win of the Day (+5 Hunter XP) and 3-Win Streak (+1 AP) bonuses with live status sync, adds Top-3 / Veteran Duelist & win-streak badges on Pet Cards and Leaderboards, and documents them in the Guidebook.
 v2.1.0 - 2026-12-21 - Security, UX & Privacy Update - Session Token Auth, Single-Pet Guidebook & Natural Swipe Gestures: Added server-verified sessionToken auth across Pet/Duel/Certificate actions, S-Rank Shadow Swap frontend flag, real decaying Bond display, 1-use Kaisel buff display, duel polling cleanup on results screen, single-pet-only Skills & Moves tabs in the Guidebook, and subtle left/right swipe navigation with swipe-again-to-exit verification.
 v2.0.1 - 2026-12-21 - New Feature - Shadow Pet Guidebook & Skill Help (?): Added an easy-to-read tabbed Shadow Companion Guidebook (Basics, Ranks, Skills, Duel, Moves) accessible directly from the Pet Card and Duel Lobby, plus tappable (?) buttons on Weekly Shadow Skills and unlocked Duel Moves explaining exact mechanics and scaling.
@@ -2296,7 +2297,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         if (!pet && lifeXp < this.UNLOCK_LIFETIME_XP) {
                             const pct = Math.max(0, Math.min(100, (lifeXp / this.UNLOCK_LIFETIME_XP) * 100));
                             return `
-                            <div class="mt-6 pt-4 border-t border-gray-800">
+                            <div class="w-full min-w-0">
                                 <div class="flex items-center justify-between gap-2 mb-2">
                                     <div class="text-[10px] text-gray-500 uppercase font-bold tracking-widest">🐾 Shadow Companion</div>
                                     <button type="button" onclick="App.Pet.openGuidebook('basics')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-cyan-950/70 hover:bg-cyan-800/70 text-cyan-200 border border-cyan-500/50 transition-all cursor-pointer">📖 Guide</button>
@@ -2318,7 +2319,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         // Unlocked but not yet adopted
                         if (!pet) {
                             return `
-                            <div class="mt-6 pt-4 border-t border-gray-800">
+                            <div class="w-full min-w-0">
                                 <div class="flex items-center justify-between gap-2 mb-2">
                                     <div class="text-[10px] text-cyan-400 uppercase font-bold tracking-widest">🐾 Shadow Companion</div>
                                     <button type="button" onclick="App.Pet.openGuidebook('basics')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-cyan-950/70 hover:bg-cyan-800/70 text-cyan-200 border border-cyan-500/50 transition-all cursor-pointer">📖 Guide</button>
@@ -2354,7 +2355,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                             : 'MAX RANK — MONARCH CROWN';
 
                         return `
-                        <div class="mt-6 pt-4 border-t border-gray-800">
+                        <div class="w-full min-w-0">
                             <div class="flex items-center justify-between gap-2 mb-2">
                                 <div class="text-[10px] text-cyan-400 uppercase font-bold tracking-widest">🐾 Shadow Companion</div>
                                 <div class="flex items-center gap-2">
@@ -5150,7 +5151,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         const isE = App.state.activeTab === 'egs';
                         const isR = App.state.activeTab === 'recognitions';
 
-                        const statsClass = isS ? 'flex flex-col md:flex-row gap-4 md:gap-8' : 'hidden';
+                        const statsClass = isS ? 'flex flex-col gap-6' : 'hidden';
                         const questsClass = isQ ? 'flex flex-col min-h-0 flex-1' : 'hidden';
                         const leaderboardClass = isL ? 'pb-20 overflow-y-auto min-h-0 flex-1' : 'hidden';
                         const egsClass = isE ? 'pb-20 overflow-y-auto min-h-0 flex-1' : 'hidden';
@@ -5236,6 +5237,8 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                     </div>
 
                     <div class="${statsClass}" id="view-stats">
+                        <!-- TOP ROW: Hunter Status Card -->
+                        <div class="flex flex-col md:flex-row gap-4 md:gap-8">
                         <div class="w-full md:w-1/3 flex flex-row md:flex-col gap-4 md:gap-0 items-center md:items-stretch">
                             <div class="w-1/3 md:w-full aspect-square bg-gray-800 rounded-xl overflow-hidden border-2 border-gray-600 shadow-[0_0_15px_rgba(0,0,0,0.5)] mb-0 md:mb-4 relative shrink-0">
                                 <img id="profile-img-${hunter.ID}" src="${defaultImg}" referrerpolicy="no-referrer" class="w-full h-full object-cover transition-opacity duration-500">
@@ -5296,12 +5299,14 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                             <!-- BUFFS PANEL -->
                             ${buffsHtml}
 
-                            <!-- SHADOW COMPANION (PET) PANEL -->
-                            ${App.Pet ? App.Pet.renderCard(hunter) : ''}
+                        </div>
+                        </div>
 
-                            <!-- Academic Performance Panel (NEW) -->
-                            <div class="mt-6 pt-4 border-t border-gray-800">
-                                <div class="text-[10px] text-gray-500 uppercase font-bold mb-3 tracking-widest">📊 Academic Performance</div>
+                        <!-- BOTTOM ROW: Academic Performance (top/left) & Shadow Companion (below/right) -->
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-start pt-5 border-t border-gray-800">
+                            <!-- Academic Performance Panel -->
+                            <div class="w-full min-w-0">
+                                <div class="text-[10px] text-gray-500 uppercase font-bold mb-2 tracking-widest">📊 Academic Performance</div>
                                 
                                 <!-- 1. Rating + Transmuted Term Grade (Feature Banner) -->
                                 <div class="flex flex-col items-center justify-center mb-3 p-4 bg-gray-900/80 rounded border border-gray-800 text-center relative overflow-hidden group">
@@ -5373,6 +5378,9 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                                     <div class="text-[9px] text-gray-600 mt-1 italic text-center">"If I score X% on the exam..."</div>
                                 </div>
                             </div>
+
+                            <!-- SHADOW COMPANION (PET) PANEL -->
+                            ${App.Pet ? App.Pet.renderCard(hunter) : ''}
                         </div>
                     </div>
 
@@ -5545,7 +5553,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         const btnEgs = document.getElementById('btn-egs');
                         const btnRecognitions = document.getElementById('btn-recognitions');
 
-                        if (stats) stats.className = tabName === 'stats' ? 'flex flex-col md:flex-row gap-4 md:gap-8' : 'hidden';
+                        if (stats) stats.className = tabName === 'stats' ? 'flex flex-col gap-6' : 'hidden';
                         if (quests) quests.className = tabName === 'quests' ? 'flex flex-col min-h-0 flex-1' : 'hidden';
                         if (leaderboard) leaderboard.className = tabName === 'leaderboard' ? 'pb-20 overflow-y-auto min-h-0 flex-1' : 'hidden';
                         if (egs) egs.className = tabName === 'egs' ? 'pb-20 overflow-y-auto min-h-0 flex-1' : 'hidden';
