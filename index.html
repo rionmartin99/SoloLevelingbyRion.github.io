@@ -1,5 +1,6 @@
 <!--
 CHANGELOG:
+v2.1.3 - 2026-12-21 - Balance Update - Lowered Pet EXP Curve: Updated Pet Rank thresholds to E(0), D(120), C(350), B(700), A(1,200), S(1,900) across the Pet Card, skill unlock notices, and Guidebook.
 v2.1.2 - 2026-12-21 - UI/UX Update - Responsive Academic Performance & Pet Card Layout: Placed the Shadow Companion (Pet) card directly below Academic Performance on mobile, and arranged both cards side-by-side in a balanced 2-column grid beneath the Hunter Status card on desktop/larger screens.
 v2.1.1 - 2026-12-21 - New Feature - Ranked Pet Duel Hunter Rewards & Prestige Badges: Displays First Ranked Win of the Day (+5 Hunter XP) and 3-Win Streak (+1 AP) bonuses with live status sync, adds Top-3 / Veteran Duelist & win-streak badges on Pet Cards and Leaderboards, and documents them in the Guidebook.
 v2.1.0 - 2026-12-21 - Security, UX & Privacy Update - Session Token Auth, Single-Pet Guidebook & Natural Swipe Gestures: Added server-verified sessionToken auth across Pet/Duel/Certificate actions, S-Rank Shadow Swap frontend flag, real decaying Bond display, 1-use Kaisel buff display, duel polling cleanup on results screen, single-pet-only Skills & Moves tabs in the Guidebook, and subtle left/right swipe navigation with swipe-again-to-exit verification.
@@ -2080,12 +2081,12 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         { id: 'kaisel', name: 'Kaisel', title: 'Shadow Wyvern',     src: './stickers/kaisel.webp?v=1.8.10', skillName: 'Shadow Stride',       skillDesc: '+35 free Pet XP (+55 B / +80 S) & 2x Daily Pat (24h)', accent: '#38bdf8' }
                     ],
                     RANKS: [
-                        { rank: 'E', minXp: 0,    nextXp: 250,  minLvl: 1,  color: '#94a3b8', auraName: 'Ash Slate',           perk: 'Daily Free Pat (+3 to +8 Pet XP)' },
-                        { rank: 'D', minXp: 250,  nextXp: 700,  minLvl: 4,  color: '#10b981', auraName: 'Emerald Pulse',       perk: '+2 Bonus XP on new Quests & VS Wins' },
-                        { rank: 'C', minXp: 700,  nextXp: 1400, minLvl: 8,  color: '#3b82f6', auraName: 'Cobalt Azure',        perk: '+1 Bonus MaxAP & Weekly Shadow Skill!' },
-                        { rank: 'B', minXp: 1400, nextXp: 2400, minLvl: 13, color: '#f97316', auraName: 'Solar Amber',         perk: 'Fatigue Ward (50%->25%) & Skill Tier II' },
-                        { rank: 'A', minXp: 2400, nextXp: 3800, minLvl: 19, color: '#ef4444', auraName: 'Crimson Sovereign',   perk: '+5% Quest/VS XP (cap +15)' },
-                        { rank: 'S', minXp: 3800, nextXp: null, minLvl: 26, color: '#d946ef', auraName: 'Monarch Violet-Gold', perk: '+8% XP (cap +25), +2 MaxAP, Shadow Swap & Badge', canSwap: true }
+                        { rank: 'E', minXp: 0,    nextXp: 120,  minLvl: 1,  color: '#94a3b8', auraName: 'Ash Slate',           perk: 'Daily Free Pat (+3 to +8 Pet XP)' },
+                        { rank: 'D', minXp: 120,  nextXp: 350,  minLvl: 4,  color: '#10b981', auraName: 'Emerald Pulse',       perk: '+2 Bonus XP on new Quests & VS Wins' },
+                        { rank: 'C', minXp: 350,  nextXp: 700,  minLvl: 8,  color: '#3b82f6', auraName: 'Cobalt Azure',        perk: '+1 Bonus MaxAP & Weekly Shadow Skill!' },
+                        { rank: 'B', minXp: 700,  nextXp: 1200, minLvl: 13, color: '#f97316', auraName: 'Solar Amber',         perk: 'Fatigue Ward (50%->25%) & Skill Tier II' },
+                        { rank: 'A', minXp: 1200, nextXp: 1900, minLvl: 19, color: '#ef4444', auraName: 'Crimson Sovereign',   perk: '+5% Quest/VS XP (cap +15)' },
+                        { rank: 'S', minXp: 1900, nextXp: null, minLvl: 26, color: '#d946ef', auraName: 'Monarch Violet-Gold', perk: '+8% XP (cap +25), +2 MaxAP, Shadow Swap & Badge', canSwap: true }
                     ],
                     SKILL_GUIDES: {
                         igris: {
@@ -2185,7 +2186,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                             level = tier.minLvl + Math.min(levelsInTier - 1, Math.floor(((safeXp - tier.minXp) / span) * levelsInTier));
                             pct = Math.max(0, Math.min(100, ((safeXp - tier.minXp) / span) * 100));
                         } else {
-                            level = tier.minLvl + Math.floor((safeXp - tier.minXp) / 350);
+                            level = tier.minLvl + Math.floor((safeXp - tier.minXp) / 250);
                         }
                         return { ...tier, xp: safeXp, level, pct, nextTier };
                     },
@@ -2440,7 +2441,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                                             </div>
                                             <div class="text-[9px] text-gray-500 mt-1 text-center">${sp.skillDesc}</div>
                                             ` : `
-                                            <div class="text-center text-[9px] font-mono text-gray-500 py-1.5 px-2 rounded bg-gray-900/60 border border-gray-800">🔒 Shadow Skill unlocks at Pet C-Rank (700 XP)</div>
+                                            <div class="text-center text-[9px] font-mono text-gray-500 py-1.5 px-2 rounded bg-gray-900/60 border border-gray-800">🔒 Shadow Skill unlocks at Pet C-Rank (350 XP)</div>
                                             `}
                                         </div>
                                         ${info.canSwap ? `<button type="button" onclick="App.Pet.openAdoptModal(true)" class="mt-2 w-full py-1.5 rounded text-[9px] font-bold uppercase tracking-widest bg-yellow-950/60 hover:bg-yellow-900/70 text-yellow-300 border border-yellow-500/50 cursor-pointer">👑 Shadow Swap (S-Rank)</button>` : ''}
@@ -2496,7 +2497,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                             <div id="pet-pick-detail" data-is-swap="${isSwap ? '1' : '0'}" class="text-[10px] bg-black/60 border border-cyan-900/60 rounded p-2.5 mb-3 text-center relative ${isSwap ? 'pr-9' : ''}">
                                 ${isSwap
                                     ? `<div class="font-bold text-cyan-300 uppercase">Skill: ${sp.skillName}</div><div class="text-gray-300 mt-0.5">${sp.skillDesc}</div><button type="button" onclick="App.Pet.openSkillInfo('${sp.id}', 'S')" title="Explain ${sp.skillName}" class="absolute top-1/2 -translate-y-1/2 right-2 w-6 h-6 rounded-full border border-cyan-500/60 bg-cyan-950/80 hover:bg-cyan-700 text-cyan-200 font-black text-[10px] flex items-center justify-center cursor-pointer">?</button>`
-                                    : `<div class="font-bold text-cyan-300 uppercase">${sp.name} · ${sp.title}</div><div class="text-gray-400 mt-0.5">🔒 Unique Shadow Skill unlocks at Pet C-Rank (700 XP).</div>`
+                                    : `<div class="font-bold text-cyan-300 uppercase">${sp.name} · ${sp.title}</div><div class="text-gray-400 mt-0.5">🔒 Unique Shadow Skill unlocks at Pet C-Rank (350 XP).</div>`
                                 }
                             </div>
                             <label class="block text-[10px] text-gray-400 uppercase font-bold mb-1">Companion Nickname (Optional)</label>
@@ -2519,7 +2520,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                             const isSwap = detail.getAttribute && detail.getAttribute('data-is-swap') === '1';
                             detail.innerHTML = isSwap
                                 ? `<div class="font-bold text-cyan-300 uppercase">Skill: ${sp.skillName}</div><div class="text-gray-300 mt-0.5">${sp.skillDesc}</div><button type="button" onclick="App.Pet.openSkillInfo('${sp.id}', 'S')" title="Explain ${sp.skillName}" class="absolute top-1/2 -translate-y-1/2 right-2 w-6 h-6 rounded-full border border-cyan-500/60 bg-cyan-950/80 hover:bg-cyan-700 text-cyan-200 font-black text-[10px] flex items-center justify-center cursor-pointer">?</button>`
-                                : `<div class="font-bold text-cyan-300 uppercase">${sp.name} · ${sp.title}</div><div class="text-gray-400 mt-0.5">🔒 Unique Shadow Skill unlocks at Pet C-Rank (700 XP).</div>`;
+                                : `<div class="font-bold text-cyan-300 uppercase">${sp.name} · ${sp.title}</div><div class="text-gray-400 mt-0.5">🔒 Unique Shadow Skill unlocks at Pet C-Rank (350 XP).</div>`;
                         }
                         const nameInput = document.getElementById('pet-adopt-name');
                         if (nameInput) nameInput.placeholder = sp.name;
@@ -2756,13 +2757,13 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         const rank = currentRankOverride || (info ? info.rank : '');
                         const isUnlocked = rank ? (rank !== 'E' && rank !== 'D') : false;
                         if (!isUnlocked) {
-                            const need = (ownPet && info) ? Math.max(0, 700 - info.xp) : 700;
+                            const need = (ownPet && info) ? Math.max(0, 350 - info.xp) : 350;
                             this.openModal(`
                                 <button type="button" onclick="App.Pet.closeModal()" class="absolute top-3 right-3 text-gray-400 hover:text-white bg-gray-800/80 hover:bg-red-600/80 rounded-full w-8 h-8 flex items-center justify-center cursor-pointer">&times;</button>
                                 <div class="text-center py-4">
                                     <div class="text-3xl mb-2">🔒</div>
                                     <div class="text-sm font-black text-white cinzel uppercase">Shadow Skill Locked</div>
-                                    <div class="text-[11px] text-gray-300 mt-1.5">This companion’s unique Weekly Shadow Skill unlocks at <b class="text-cyan-300">Pet C-Rank (700 XP)</b>.</div>
+                                    <div class="text-[11px] text-gray-300 mt-1.5">This companion’s unique Weekly Shadow Skill unlocks at <b class="text-cyan-300">Pet C-Rank (350 XP)</b>.</div>
                                     ${ownPet ? `<div class="text-[10px] font-mono text-gray-400 mt-1">Need ${need} more Pet XP to reveal it.</div>` : ''}
                                     <button type="button" onclick="App.Pet.closeModal()" class="mt-4 w-full py-2 rounded text-[10px] font-black uppercase tracking-wider bg-cyan-600 hover:bg-cyan-500 text-white cursor-pointer">Close</button>
                                 </div>
@@ -2771,7 +2772,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         }
                         const cdMs = ownPet ? this.getCooldownRemaining(ownPet) : 0;
 
-                        let statusPill = `<span class="inline-block px-2 py-0.5 rounded-full text-[9px] font-mono bg-blue-950/70 border border-blue-400/50 text-blue-200">Unlocks at Pet C-Rank (700 XP)</span>`;
+                        let statusPill = `<span class="inline-block px-2 py-0.5 rounded-full text-[9px] font-mono bg-blue-950/70 border border-blue-400/50 text-blue-200">Unlocks at Pet C-Rank (350 XP)</span>`;
                         if (isUnlocked && ownPet) {
                             statusPill = cdMs === 0
                                 ? `<span class="inline-block px-2 py-0.5 rounded-full text-[9px] font-mono bg-emerald-950/80 border border-emerald-400/70 text-emerald-300">● READY TO ACTIVATE</span>`
@@ -2779,7 +2780,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         } else if (isUnlocked) {
                             statusPill = `<span class="inline-block px-2 py-0.5 rounded-full text-[9px] font-mono bg-emerald-950/80 border border-emerald-400/70 text-emerald-300">● Unlocked (${rank}-Rank)</span>`;
                         } else if (ownPet && info) {
-                            const need = Math.max(0, 700 - info.xp);
+                            const need = Math.max(0, 350 - info.xp);
                             statusPill = `<span class="inline-block px-2 py-0.5 rounded-full text-[9px] font-mono bg-gray-900 border border-gray-600 text-gray-300">🔒 Need ${need} more Pet XP (C-Rank)</span>`;
                         }
 
@@ -2945,11 +2946,11 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                             const rank = ownPet ? this.getRankInfo(ownPet.xp).rank : '';
                             const unlocked = Boolean(rank && rank !== 'E' && rank !== 'D');
                             if (!unlocked) {
-                                const need = ownPet ? Math.max(0, 700 - this.getRankInfo(ownPet.xp).xp) : 700;
+                                const need = ownPet ? Math.max(0, 350 - this.getRankInfo(ownPet.xp).xp) : 350;
                                 return `<div class="bg-black/60 border border-gray-800 rounded-lg p-5 text-center">
                                     <div class="text-2xl mb-1.5">🔒</div>
                                     <div class="text-sm font-black text-gray-300 cinzel uppercase">Skill Locked</div>
-                                    <div class="text-[10px] text-gray-400 mt-1.5">Evolve <b class="text-white">${sp.name}</b> to <b class="text-cyan-300">Pet C-Rank (700 XP)</b> to reveal its Weekly Shadow Skill.${ownPet ? ` (${need} XP remaining)` : ''}</div>
+                                    <div class="text-[10px] text-gray-400 mt-1.5">Evolve <b class="text-white">${sp.name}</b> to <b class="text-cyan-300">Pet C-Rank (350 XP)</b> to reveal its Weekly Shadow Skill.${ownPet ? ` (${need} XP remaining)` : ''}</div>
                                 </div>`;
                             }
                             const activeTierKey = (rank === 'S') ? 'S' : ((rank === 'B' || rank === 'A') ? 'B–A' : 'C');
