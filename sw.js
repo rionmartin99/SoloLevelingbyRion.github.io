@@ -1,5 +1,6 @@
 /*
 CHANGELOG:
+v1.0.18 - 2026-12-21 - Fix - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v2.1.8 for Rematch loading spinner, Pet Duel balance tuning, and E/D-Rank Shield hint.
 v1.0.17 - 2026-12-21 - Fix - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v2.1.7 for post-duel turn-by-turn battle log, Rematch button, and Shield armed indicator.
 v1.0.16 - 2026-12-21 - Fix - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v2.1.6 for icon-only forfeit button and confirmation modal.
 v1.0.15 - 2026-12-21 - Fix - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v2.1.5 for duel invite countdown/delivery fix and single-pet readable skill preview.
@@ -20,7 +21,7 @@ v1.0.1 - 2026-12-15 12:56:00 - Fix - Cache Version Bump: Updated CACHE_NAME to h
 v1.0.0 - 2026-12-15 10:55:00 - New Feature - Initial Hunter Terminal PWA Service Worker: Added resilient shell caching and network-first navigation while bypassing Google Apps Script and proxy API requests.
 */
 
-const CACHE_NAME = 'hunter-terminal-shell-v2.1.7';
+const CACHE_NAME = 'hunter-terminal-shell-v2.1.8';
 const PRECACHE_URLS = [
     './',
     './manifest.json',

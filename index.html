@@ -1,5 +1,6 @@
 <!--
 CHANGELOG:
+v2.1.8 - 2026-12-21 - Balance & UX Update - Rematch Loading Spinner, Rebalanced Move/Guidebook Text & E/D-Rank Shield Note: Added animated spinner + disabled buttons while requesting a rematch, synced Guidebook/Timing Ring labels with the v2.1.8 balance tuning, and added an inline hint when facing E/D-Rank opponents regarding Shields.
 v2.1.7 - 2026-12-21 - New Feature - Post-Duel Turn-by-Turn Log, Rematch Button & Shield Pill Feedback: Added full chronological Turn-by-Turn battle review and instant Rematch button on the Duel results screen, plus clearer visual feedback when Shadow Shield is armed.
 v2.1.6 - 2026-12-21 - UX Update - Forfeit Icon Button & Confirmation Modal: Replaced the bottom 'Forfeit Duel' text link with a small icon-only flag SVG button on the top-right side of the Duel Arena header and added a penalty-aware confirmation modal before forfeiting.
 v2.1.5 - 2026-12-21 - Fix & UX Update - Live Duel Invite Notifications/Countdown & Single-Pet Skill Preview: Added live countdown timers for challenger waiting screen & incoming challenge banner, immediate & visibility-aware polling, stale-session auth notice, z-[93] invite popup with vibration/toast, auto-expiry handling, and made the chosen pet's Weekly Shadow Skill readable (locked until C-Rank) in the picker, Pet Card, (?) popup, and Guidebook Skills tab without revealing other pets' skills.
@@ -2971,7 +2972,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                             const mySp = focusSpeciesId ? this.getSpecies(focusSpeciesId) : null;
                             const matchupBlock = (selArch && mySp)
                                 ? `<div class="bg-black/60 border border-gray-800 rounded-lg p-3">
-                                    <div class="text-[10px] font-black text-emerald-300 uppercase mb-1">Your Matchup Advantage (+15% DMG &amp; +5% Hit)</div>
+                                    <div class="text-[10px] font-black text-emerald-300 uppercase mb-1">Your Matchup Advantage (+18% DMG &amp; +6% Hit)</div>
                                     <div class="text-[10px] text-gray-200"><b style="color:${mySp.accent}">${mySp.name}</b> (${selArch.role}) is strong vs <b class="text-emerald-300">${selArch.beats.map(b => this.getSpecies(b).name).join(' & ')}</b>.</div>
                                    </div>`
                                 : `<div class="bg-black/60 border border-gray-800 rounded-lg p-3">
@@ -3000,7 +3001,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                                 </div>
                                 <div class="bg-black/60 border border-gray-800 rounded p-2.5">
                                     <div class="font-bold text-amber-300 uppercase mb-0.5">🎯 Timing Ring</div>
-                                    <div class="text-gray-300">GREAT: +6% DMG (+4% Guard). PERFECT: +10% DMG, +3% Hit (+8% Guard).</div>
+                                    <div class="text-gray-300">GREAT: +10% DMG, +3% Hit (+5% Guard). PERFECT: +18% DMG, +6% Hit (+10% Guard).</div>
                                 </div>
                                 <div class="bg-black/60 border border-gray-800 rounded p-2.5">
                                     <div class="font-bold text-fuchsia-300 uppercase mb-0.5">🔥 Sync / Overdrive</div>
@@ -3017,7 +3018,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                                     <div>• <b>Anti-Win-Trade:</b> Early forfeit (&lt;2 turns) grants 0 Ranked reward to the winner; forfeiter still takes -15 Pts.</div>
                                     <div>• <b>Rank-Gap Scaling:</b> When Equalized is OFF, big upsets earn +45 Pts &amp; stomps earn +5 Pts.</div>
                                     <div>• <b>Daily Caps:</b> Max 5 rewarded duels/day per mode &amp; max 2 vs same opponent/day.</div>
-                                    <div>• <b>Equalized Arena:</b> Teacher-controlled toggle in Cloud/Mobile Command (~50% gap compression).</div>
+                                    <div>• <b>Equalized Arena:</b> Teacher-controlled toggle in Cloud/Mobile Command (~75% gap compression).</div>
                                 </div>
                             </div>`;
                         }
@@ -3206,7 +3207,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                             </div>
                             <div class="bg-cyan-950/30 border border-cyan-500/35 rounded-lg p-2.5 text-[10px] text-cyan-100 mb-3 space-y-1">
                                 <div>• <b>Shield Rule:</b> ${shieldNote}</div>
-                                <div>• <b>Timing Ring:</b> GREAT +6% DMG (+4% Guard) · PERFECT +10% DMG, +3% Hit (+8% Guard).</div>
+                                <div>• <b>Timing Ring:</b> GREAT +10% DMG, +3% Hit (+5% Guard) · PERFECT +18% DMG, +6% Hit (+10% Guard).</div>
                                 ${mv.type === 'ult' ? '<div>• <b>A/S-Rank Bonus:</b> Ultimates gain +10% DMG &amp; +4% Hit at A/S-Rank!</div>' : ''}
                             </div>
                             ${inActiveDuel ? '<div class="text-[9px] font-mono text-amber-300 text-center mb-2">⏱ Note: The 15s duel timer is still running!</div>' : ''}
@@ -3652,7 +3653,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
 
                                 <!-- Timing Mini-game / Action controls -->
                                 <div id="duel-action-zone">
-                                    ${me.shields > 0 ? `<label id="duel-shield-label" class="flex items-center justify-center gap-2 text-[10px] font-mono mb-2 py-1.5 px-3 rounded border transition-all cursor-pointer select-none ${this.useShield ? 'bg-cyan-900/70 border-cyan-300 text-white shadow-[0_0_12px_rgba(0,212,255,0.35)]' : 'bg-gray-900/70 border-gray-700 text-cyan-200'}"><input id="duel-shield-check" type="checkbox" ${this.useShield?'checked':''} onchange="App.PetDuel.toggleShield(this.checked)" class="accent-cyan-400 w-3.5 h-3.5"><span id="duel-shield-text">${this.useShield ? '🛡️ SHIELD ARMED vs Heavy/Ult (-70% DMG)' : `🛡️ Arm Shield vs Heavy/Ult (-70% DMG) · ${me.shields} left`}</span></label>` : ''}
+                                    ${me.shields > 0 ? `<label id="duel-shield-label" class="flex items-center justify-center gap-2 text-[10px] font-mono mb-1.5 py-1.5 px-3 rounded border transition-all cursor-pointer select-none ${this.useShield ? 'bg-cyan-900/70 border-cyan-300 text-white shadow-[0_0_12px_rgba(0,212,255,0.35)]' : 'bg-gray-900/70 border-gray-700 text-cyan-200'}"><input id="duel-shield-check" type="checkbox" ${this.useShield?'checked':''} onchange="App.PetDuel.toggleShield(this.checked)" class="accent-cyan-400 w-3.5 h-3.5"><span id="duel-shield-text">${this.useShield ? '🛡️ SHIELD ARMED vs Heavy/Ult (-70% DMG)' : `🛡️ Arm Shield vs Heavy/Ult (-70% DMG) · ${me.shields} left`}</span></label>${(this.RANK_ORD[opp.rank] || 0) < 2 ? '<div class="text-[8px] font-mono text-center text-gray-500 mb-1.5">Opponent is below C-Rank (no Heavy/Ult yet) — Shields save automatically!</div>' : ''}` : ''}
                                     <div id="duel-turn-status" class="text-[10px] font-mono text-center text-gray-400 mb-2">${locked ? 'Move locked! Waiting for opponent...' : 'Pick your move secretly:'}</div>
                                     <div class="grid grid-cols-2 gap-2">${moveBtns}</div>
                                 </div>
@@ -3704,7 +3705,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         if (this.ringTimer) { clearInterval(this.ringTimer); this.ringTimer = null; }
                         const diff = Math.abs((this.ringSize || 120) - 64);
                         const bonus = diff <= 10 ? 2 : (diff <= 22 ? 1 : 0);
-                        const lbl = bonus === 2 ? 'PERFECT! (+10% DMG, +3% Hit)' : (bonus === 1 ? 'GREAT! (+6% DMG)' : 'GOOD!');
+                        const lbl = bonus === 2 ? 'PERFECT! (+18% DMG, +6% Hit)' : (bonus === 1 ? 'GREAT! (+10% DMG, +3% Hit)' : 'GOOD!');
                         const zone = document.getElementById('duel-action-zone');
                         if (zone) zone.innerHTML = `<div class="py-6 text-center"><div class="text-lg font-black cinzel ${bonus===2?'text-yellow-300':bonus===1?'text-cyan-300':'text-gray-300'}">${lbl}</div><div id="duel-turn-status" class="text-[10px] font-mono text-gray-400 mt-2">Locking move...</div></div>`;
                         this.submitTurn(this.pickedMoveId || 'basic', bonus);
@@ -3747,28 +3748,39 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         }
                     },
 
-                    async rematch(oppId, mode) {
+                    async rematch(oppId, mode, btnEl) {
                         if (this.busy) return;
                         if (!oppId) return this.openLobby('');
                         this.mode = mode === 'ranked' ? 'ranked' : 'friendly';
-                        this.match = null;
-                        this._finishedMatchId = '';
-                        this.lastRenderedTurn = 0;
-                        this.useShield = false;
                         const fromId = this.getSelfId();
+                        const retBtn = document.getElementById('btn-duel-return');
+                        const origHtml = btnEl ? btnEl.innerHTML : 'Rematch';
                         this.busy = true;
+                        if (btnEl) {
+                            btnEl.disabled = true;
+                            btnEl.classList.add('opacity-80', 'cursor-wait');
+                            btnEl.innerHTML = '<span class="inline-flex items-center justify-center gap-1.5"><span class="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></span>Sending...</span>';
+                        }
+                        if (retBtn) { retBtn.disabled = true; retBtn.classList.add('opacity-50', 'cursor-not-allowed'); }
                         try {
                             const res = await App.API.postAction('petDuelInvite', { fromId, toId: oppId, mode: this.mode });
                             if (res.status !== 'success') {
                                 App.UI.showToast(res.message || 'Could not send rematch.', true);
-                                return this.openLobby(oppId);
+                                if (btnEl) { btnEl.disabled = false; btnEl.classList.remove('opacity-80', 'cursor-wait'); btnEl.innerHTML = origHtml; }
+                                if (retBtn) { retBtn.disabled = false; retBtn.classList.remove('opacity-50', 'cursor-not-allowed'); }
+                                return;
                             }
                             this.match = { matchId: res.matchId, status: 'pending', mode: this.mode, equalized: res.invite.equalized, invite: res.invite };
+                            this._finishedMatchId = '';
+                            this.lastRenderedTurn = 0;
+                            this.useShield = false;
                             if (res.rewardNotice) App.UI.showToast(res.rewardNotice, false);
                             this.renderWaiting(res.invite, res.serverNow);
                             this.startFastPoll();
                         } catch (e) {
                             App.UI.showToast(e.message || 'Connection error.', true);
+                            if (btnEl) { btnEl.disabled = false; btnEl.classList.remove('opacity-80', 'cursor-wait'); btnEl.innerHTML = origHtml; }
+                            if (retBtn) { retBtn.disabled = false; retBtn.classList.remove('opacity-50', 'cursor-not-allowed'); }
                         } finally {
                             this.busy = false;
                         }
@@ -3855,10 +3867,10 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                                 </div>
 
                                 <div class="grid grid-cols-2 gap-2">
-                                    <button type="button" onclick="App.PetDuel.rematch('${safeOppId}','${m.mode === 'ranked' ? 'ranked' : 'friendly'}')" class="py-2.5 bg-fuchsia-700 hover:bg-fuchsia-600 text-white font-black text-xs uppercase tracking-widest rounded border border-fuchsia-400/60 cursor-pointer">
+                                    <button id="btn-duel-rematch" type="button" onclick="App.PetDuel.rematch('${safeOppId}','${m.mode === 'ranked' ? 'ranked' : 'friendly'}', this)" class="py-2.5 bg-fuchsia-700 hover:bg-fuchsia-600 text-white font-black text-xs uppercase tracking-widest rounded border border-fuchsia-400/60 cursor-pointer transition-all">
                                         Rematch
                                     </button>
-                                    <button type="button" onclick="App.PetDuel.match=null; App.PetDuel._finishedMatchId=''; App.PetDuel.hideOverlay(); const h=App.Helpers.findHunter(App.PetDuel.getSelfId()); if(h) App.Profile.render(h);" class="py-2.5 bg-cyan-600 hover:bg-cyan-500 text-white font-black text-xs uppercase tracking-widest rounded cursor-pointer">
+                                    <button id="btn-duel-return" type="button" onclick="App.PetDuel.match=null; App.PetDuel._finishedMatchId=''; App.PetDuel.hideOverlay(); const h=App.Helpers.findHunter(App.PetDuel.getSelfId()); if(h) App.Profile.render(h);" class="py-2.5 bg-cyan-600 hover:bg-cyan-500 text-white font-black text-xs uppercase tracking-widest rounded cursor-pointer transition-all">
                                         Return
                                     </button>
                                 </div>
