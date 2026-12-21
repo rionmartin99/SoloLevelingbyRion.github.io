@@ -1,5 +1,6 @@
 /*
 CHANGELOG:
+v1.0.7 - 2026-12-21 - Fix - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v1.9.0 for Shadow Companion (Pet) System.
 v1.0.6 - 2026-12-21 - Fix - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v1.8.15 for animated HTML5 Canvas mana smoke engine.
 v1.0.5 - 2026-12-21 - Fix - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v1.8.14 for System HUD theme and on-demand PWA install button.
 v1.0.4 - 2026-12-21 - Fix - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v1.8.13 for mobile headroom/footroom layout fix.
@@ -9,7 +10,7 @@ v1.0.1 - 2026-12-15 12:56:00 - Fix - Cache Version Bump: Updated CACHE_NAME to h
 v1.0.0 - 2026-12-15 10:55:00 - New Feature - Initial Hunter Terminal PWA Service Worker: Added resilient shell caching and network-first navigation while bypassing Google Apps Script and proxy API requests.
 */
 
-const CACHE_NAME = 'hunter-terminal-shell-v1.8.15';
+const CACHE_NAME = 'hunter-terminal-shell-v1.9.0';
 const PRECACHE_URLS = [
     './',
     './manifest.json',
