@@ -1,5 +1,6 @@
 <!--
 CHANGELOG:
+v2.1.0 - 2026-12-21 - Security, UX & Privacy Update - Session Token Auth, Single-Pet Guidebook & Natural Swipe Gestures: Added server-verified sessionToken auth across Pet/Duel/Certificate actions, S-Rank Shadow Swap frontend flag, real decaying Bond display, 1-use Kaisel buff display, duel polling cleanup on results screen, single-pet-only Skills & Moves tabs in the Guidebook, and subtle left/right swipe navigation with swipe-again-to-exit verification.
 v2.0.1 - 2026-12-21 - New Feature - Shadow Pet Guidebook & Skill Help (?): Added an easy-to-read tabbed Shadow Companion Guidebook (Basics, Ranks, Skills, Duel, Moves) accessible directly from the Pet Card and Duel Lobby, plus tappable (?) buttons on Weekly Shadow Skills and unlocked Duel Moves explaining exact mechanics and scaling.
 v2.0.0 - 2026-12-21 - New Feature - Live Two-Phone Shadow Pet Duel Arena: Added real-time duel invites (by Hunter ID or QR), incoming challenge popup, dual-phone arena with Pokemon GO shields/timing ring and Digimon World 1 Sync/Overdrive gauge, rank-by-rank skill unlocks (Ultimate at C-Rank), Pet Duel Rankings tab under Leaderboards, and copy polish.
 v1.9.0 - 2026-12-21 - New Feature - Shadow Companion (Pet) System: Added C-Rank-gated animated WebP companion system under the Status tab with progressive rank-based size & aura evolution (E->S), dual Seasonal+Lifetime XP sacrifice feeding, daily Bond Streak pat, unique weekly Shadow Skills (unlocked at Pet C-Rank), S-Rank Shadow Swap, and Leaderboard S-Rank badge.
@@ -1235,6 +1236,10 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
         <div id="pet-duel-content" class="w-full max-w-2xl mx-auto my-auto flex flex-col"></div>
     </div>
 
+    <!-- Subtle Swipe Gesture Indicators -->
+    <div id="swipe-ind-left" class="pointer-events-none fixed left-2 top-1/2 -translate-y-1/2 z-[95] w-8 h-12 rounded-full bg-slate-900/75 border border-cyan-400/50 text-cyan-300 flex items-center justify-center text-xl font-black opacity-0 transition-opacity duration-150 shadow-[0_0_12px_rgba(0,212,255,0.25)]">‹</div>
+    <div id="swipe-ind-right" class="pointer-events-none fixed right-2 top-1/2 -translate-y-1/2 z-[95] w-8 h-12 rounded-full bg-slate-900/75 border border-cyan-400/50 text-cyan-300 flex items-center justify-center text-xl font-black opacity-0 transition-opacity duration-150 shadow-[0_0_12px_rgba(0,212,255,0.25)]">›</div>
+
     <!-- Notification Toast -->
     <div id="system-toast">Notification Message</div>
 
@@ -1435,6 +1440,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                     if (this.Smoke) this.Smoke.init();
                     // 8. Live Two-Phone Pet Duel Invite Polling
                     if (this.PetDuel) this.PetDuel.initPolling();
+                    if (this.Swipe) this.Swipe.init();
                 },
 
                 // --- EVENT BINDING ---
@@ -1591,21 +1597,43 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         }
                     },
 
+                    getSessionToken() {
+                        try { return localStorage.getItem('ht_session_token') || ''; } catch (e) { return ''; }
+                    },
+
+                    setSessionToken(token) {
+                        try {
+                            if (token) localStorage.setItem('ht_session_token', String(token));
+                            else localStorage.removeItem('ht_session_token');
+                        } catch (e) {}
+                    },
+
                     async postAction(op, payload = {}) {
+                        const sessionToken = this.getSessionToken();
+                        const bodyObj = { op, ...payload };
+                        if (sessionToken && !bodyObj.sessionToken && op !== 'loginHunterAccount' && op !== 'claimHunterAccount') {
+                            bodyObj.sessionToken = sessionToken;
+                        }
                         const response = await fetch(API_URL, {
                             method: 'POST',
                             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                            body: JSON.stringify({ op, ...payload })
+                            body: JSON.stringify(bodyObj)
                         });
                         if (!response.ok) {
                             throw new Error(`Server error (${response.status})`);
                         }
                         const text = await response.text();
+                        let parsed;
                         try {
-                            return JSON.parse(text);
+                            parsed = JSON.parse(text);
                         } catch (e) {
                             throw new Error('Unexpected server response. Please ensure the latest backend script is deployed.');
                         }
+                        if (parsed && parsed.status === 'auth_required' && op !== 'loginHunterAccount' && op !== 'claimHunterAccount') {
+                            this.setSessionToken('');
+                            if (window.App && App.UI) App.UI.showToast(parsed.message || 'Session expired. Please log in again.', true);
+                        }
+                        return parsed;
                     }
                 },
 
@@ -2055,7 +2083,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         { rank: 'C', minXp: 700,  nextXp: 1400, minLvl: 8,  color: '#3b82f6', auraName: 'Cobalt Azure',        perk: '+1 Bonus MaxAP & Weekly Shadow Skill!' },
                         { rank: 'B', minXp: 1400, nextXp: 2400, minLvl: 13, color: '#f97316', auraName: 'Solar Amber',         perk: 'Fatigue Ward (50%->25%) & Skill Tier II' },
                         { rank: 'A', minXp: 2400, nextXp: 3800, minLvl: 19, color: '#ef4444', auraName: 'Crimson Sovereign',   perk: '+5% Quest/VS XP (cap +15)' },
-                        { rank: 'S', minXp: 3800, nextXp: null, minLvl: 26, color: '#d946ef', auraName: 'Monarch Violet-Gold', perk: '+8% XP (cap +25), +2 MaxAP, Shadow Swap & Badge' }
+                        { rank: 'S', minXp: 3800, nextXp: null, minLvl: 26, color: '#d946ef', auraName: 'Monarch Violet-Gold', perk: '+8% XP (cap +25), +2 MaxAP, Shadow Swap & Badge', canSwap: true }
                     ],
                     SKILL_GUIDES: {
                         igris: {
@@ -2114,8 +2142,8 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                             tip: 'Wait until your AP is low before casting so none of the restored AP is wasted.'
                         },
                         kaisel: {
-                            how: 'Instantly grants free Pet XP without spending any of your own Hunter XP, AND doubles your next Daily Pat XP for 24 hours.',
-                            duration: 'Instant Pet XP + 24h 2x Daily Pat buff',
+                            how: 'Instantly grants free Pet XP without spending any of your own Hunter XP, AND doubles your next Daily Pat XP (1 use within 24 hours).',
+                            duration: 'Instant Pet XP + 1x 2x Daily Pat (24h)',
                             cooldown: '7 days',
                             tiers: [
                                 { rank: 'C', label: 'Pet C-Rank', value: '+35 free Pet XP + 2x Daily Pat' },
@@ -2162,6 +2190,13 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
 
                     getBond(pet) {
                         if (!pet || !pet.species) return 0;
+                        if (pet.bond !== undefined && pet.bondUpdatedAt) {
+                            const baseMs = new Date(pet.bondUpdatedAt).getTime();
+                            if (!isNaN(baseMs)) {
+                                const days = Math.max(0, (Date.now() - baseMs) / (24 * 60 * 60 * 1000));
+                                return Math.max(0, Math.min(100, Math.round((Number(pet.bond) || 0) - days * 15)));
+                            }
+                        }
                         const times = [pet.lastFedAt, pet.lastPetAt, pet.adoptedAt]
                             .filter(Boolean)
                             .map(t => new Date(t).getTime())
@@ -2235,8 +2270,9 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         if (pet.charges.fatigueImmune && new Date(pet.charges.fatigueImmune.expiry).getTime() > now) {
                             out.push('🐻 Fatigue Immunity');
                         }
-                        if (pet.charges.doublePatUntil && new Date(pet.charges.doublePatUntil).getTime() > now) {
-                            out.push('🦅 2x Daily Pat');
+                        if ((Number(pet.charges.doublePatUses) > 0 && (!pet.charges.doublePatExpiry || new Date(pet.charges.doublePatExpiry).getTime() > now)) ||
+                            (pet.charges.doublePatUntil && new Date(pet.charges.doublePatUntil).getTime() > now)) {
+                            out.push('🦅 2x Next Daily Pat');
                         }
                         return out;
                     },
@@ -2393,22 +2429,23 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                                             </button>
                                         </div>
                                         <div class="mt-2">
+                                            ${skillUnlocked ? `
                                             <div class="flex items-stretch gap-1.5">
-                                                ${skillUnlocked
-                                                    ? `<button type="button" onclick="App.Pet.activateSkill()" ${skillReady ? '' : 'disabled'} class="flex-1 py-2 px-3 rounded text-[10px] font-black uppercase tracking-widest border transition-all ${skillReady ? 'bg-fuchsia-900/70 hover:bg-fuchsia-700 text-fuchsia-100 border-fuchsia-400 shadow-[0_0_12px_rgba(217,70,239,0.35)] cursor-pointer' : 'bg-gray-900 text-gray-500 border-gray-700 cursor-not-allowed'}">
-                                                        ${skillReady ? `⚡ ${sp.skillName}` : `⏳ ${sp.skillName} (${this.formatCooldown(cdMs)})`}
-                                                    </button>`
-                                                    : `<div class="flex-1 text-center text-[9px] font-mono text-gray-500 py-1.5 px-2 rounded bg-gray-900/60 border border-gray-800 flex items-center justify-center">🔒 <span class="text-gray-300 ml-1">${sp.skillName}</span>&nbsp;unlocks at Pet C-Rank (700 XP)</div>`
-                                                }
+                                                <button type="button" onclick="App.Pet.activateSkill()" ${skillReady ? '' : 'disabled'} class="flex-1 py-2 px-3 rounded text-[10px] font-black uppercase tracking-widest border transition-all ${skillReady ? 'bg-fuchsia-900/70 hover:bg-fuchsia-700 text-fuchsia-100 border-fuchsia-400 shadow-[0_0_12px_rgba(217,70,239,0.35)] cursor-pointer' : 'bg-gray-900 text-gray-500 border-gray-700 cursor-not-allowed'}">
+                                                    ${skillReady ? `⚡ ${sp.skillName}` : `⏳ ${sp.skillName} (${this.formatCooldown(cdMs)})`}
+                                                </button>
                                                 <button type="button" onclick="App.Pet.openSkillInfo('${sp.id}', '${info.rank}')" title="How ${sp.skillName} works" aria-label="Explain ${sp.skillName}" class="w-9 shrink-0 rounded border border-cyan-500/60 bg-cyan-950/70 hover:bg-cyan-700/80 text-cyan-200 font-black text-xs flex items-center justify-center transition-all cursor-pointer">?</button>
                                             </div>
                                             <div class="text-[9px] text-gray-500 mt-1 text-center">${sp.skillDesc}</div>
+                                            ` : `
+                                            <div class="text-center text-[9px] font-mono text-gray-500 py-1.5 px-2 rounded bg-gray-900/60 border border-gray-800">🔒 Shadow Skill unlocks at Pet C-Rank (700 XP)</div>
+                                            `}
                                         </div>
                                         ${info.canSwap ? `<button type="button" onclick="App.Pet.openAdoptModal(true)" class="mt-2 w-full py-1.5 rounded text-[9px] font-bold uppercase tracking-widest bg-yellow-950/60 hover:bg-yellow-900/70 text-yellow-300 border border-yellow-500/50 cursor-pointer">👑 Shadow Swap (S-Rank)</button>` : ''}
                                         ` : `
                                         <div class="mt-2 flex items-center justify-between gap-2 bg-black/50 border border-gray-800 rounded px-2.5 py-1.5">
-                                            <div class="text-[9px] font-mono text-gray-300 truncate">${skillUnlocked ? `⚡ ${sp.skillName}` : `🔒 ${sp.skillName} (C-Rank)`}</div>
-                                            <button type="button" onclick="App.Pet.openSkillInfo('${sp.id}', '${info.rank}')" title="Explain ${sp.skillName}" aria-label="Explain ${sp.skillName}" class="w-6 h-6 shrink-0 rounded-full border border-cyan-500/60 bg-cyan-950/70 hover:bg-cyan-700/80 text-cyan-200 font-black text-[10px] flex items-center justify-center cursor-pointer">?</button>
+                                            <div class="text-[9px] font-mono text-gray-300 truncate">${skillUnlocked ? `⚡ ${sp.skillName}` : '🔒 Shadow Skill (Unlocks at C-Rank)'}</div>
+                                            ${skillUnlocked ? `<button type="button" onclick="App.Pet.openSkillInfo('${sp.id}', '${info.rank}')" title="Explain ${sp.skillName}" aria-label="Explain ${sp.skillName}" class="w-6 h-6 shrink-0 rounded-full border border-cyan-500/60 bg-cyan-950/70 hover:bg-cyan-700/80 text-cyan-200 font-black text-[10px] flex items-center justify-center cursor-pointer">?</button>` : ''}
                                         </div>
                                         `}
                                     </div>
@@ -2454,10 +2491,11 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                                 <div class="text-[11px] text-gray-300 mt-1">${isSwap ? 'Keep all XP, Rank, Streak & cooldowns while changing your Shadow.' : 'Select one Shadow Soldier to emerge from your shadow.'}</div>
                             </div>
                             <div class="grid grid-cols-3 gap-2 mb-3">${cards}</div>
-                            <div id="pet-pick-detail" class="text-[10px] bg-black/60 border border-cyan-900/60 rounded p-2.5 mb-3 text-center relative pr-9">
-                                <div class="font-bold text-cyan-300 uppercase">Skill at C-Rank: ${sp.skillName}</div>
-                                <div class="text-gray-300 mt-0.5">${sp.skillDesc}</div>
-                                <button type="button" onclick="App.Pet.openSkillInfo('${sp.id}', '')" title="Explain ${sp.skillName}" class="absolute top-1/2 -translate-y-1/2 right-2 w-6 h-6 rounded-full border border-cyan-500/60 bg-cyan-950/80 hover:bg-cyan-700 text-cyan-200 font-black text-[10px] flex items-center justify-center cursor-pointer">?</button>
+                            <div id="pet-pick-detail" data-is-swap="${isSwap ? '1' : '0'}" class="text-[10px] bg-black/60 border border-cyan-900/60 rounded p-2.5 mb-3 text-center relative ${isSwap ? 'pr-9' : ''}">
+                                ${isSwap
+                                    ? `<div class="font-bold text-cyan-300 uppercase">Skill: ${sp.skillName}</div><div class="text-gray-300 mt-0.5">${sp.skillDesc}</div><button type="button" onclick="App.Pet.openSkillInfo('${sp.id}', 'S')" title="Explain ${sp.skillName}" class="absolute top-1/2 -translate-y-1/2 right-2 w-6 h-6 rounded-full border border-cyan-500/60 bg-cyan-950/80 hover:bg-cyan-700 text-cyan-200 font-black text-[10px] flex items-center justify-center cursor-pointer">?</button>`
+                                    : `<div class="font-bold text-cyan-300 uppercase">${sp.name} · ${sp.title}</div><div class="text-gray-400 mt-0.5">🔒 Unique Shadow Skill unlocks at Pet C-Rank (700 XP).</div>`
+                                }
                             </div>
                             <label class="block text-[10px] text-gray-400 uppercase font-bold mb-1">Companion Nickname (Optional)</label>
                             <input id="pet-adopt-name" type="text" maxlength="18" placeholder="${sp.name}" class="w-full bg-black/80 border border-gray-700 focus:border-cyan-400 rounded px-3 py-2 text-sm text-white outline-none mb-4">
@@ -2476,7 +2514,10 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         });
                         const detail = document.getElementById('pet-pick-detail');
                         if (detail) {
-                            detail.innerHTML = `<div class="font-bold text-cyan-300 uppercase">Skill at C-Rank: ${sp.skillName}</div><div class="text-gray-300 mt-0.5">${sp.skillDesc}</div><button type="button" onclick="App.Pet.openSkillInfo('${sp.id}', '')" title="Explain ${sp.skillName}" class="absolute top-1/2 -translate-y-1/2 right-2 w-6 h-6 rounded-full border border-cyan-500/60 bg-cyan-950/80 hover:bg-cyan-700 text-cyan-200 font-black text-[10px] flex items-center justify-center cursor-pointer">?</button>`;
+                            const isSwap = detail.getAttribute && detail.getAttribute('data-is-swap') === '1';
+                            detail.innerHTML = isSwap
+                                ? `<div class="font-bold text-cyan-300 uppercase">Skill: ${sp.skillName}</div><div class="text-gray-300 mt-0.5">${sp.skillDesc}</div><button type="button" onclick="App.Pet.openSkillInfo('${sp.id}', 'S')" title="Explain ${sp.skillName}" class="absolute top-1/2 -translate-y-1/2 right-2 w-6 h-6 rounded-full border border-cyan-500/60 bg-cyan-950/80 hover:bg-cyan-700 text-cyan-200 font-black text-[10px] flex items-center justify-center cursor-pointer">?</button>`
+                                : `<div class="font-bold text-cyan-300 uppercase">${sp.name} · ${sp.title}</div><div class="text-gray-400 mt-0.5">🔒 Unique Shadow Skill unlocks at Pet C-Rank (700 XP).</div>`;
                         }
                         const nameInput = document.getElementById('pet-adopt-name');
                         if (nameInput) nameInput.placeholder = sp.name;
@@ -2712,6 +2753,20 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         const info = ownPet ? this.getRankInfo(ownPet.xp) : null;
                         const rank = currentRankOverride || (info ? info.rank : '');
                         const isUnlocked = rank ? (rank !== 'E' && rank !== 'D') : false;
+                        if (!isUnlocked) {
+                            const need = (ownPet && info) ? Math.max(0, 700 - info.xp) : 700;
+                            this.openModal(`
+                                <button type="button" onclick="App.Pet.closeModal()" class="absolute top-3 right-3 text-gray-400 hover:text-white bg-gray-800/80 hover:bg-red-600/80 rounded-full w-8 h-8 flex items-center justify-center cursor-pointer">&times;</button>
+                                <div class="text-center py-4">
+                                    <div class="text-3xl mb-2">🔒</div>
+                                    <div class="text-sm font-black text-white cinzel uppercase">Shadow Skill Locked</div>
+                                    <div class="text-[11px] text-gray-300 mt-1.5">This companion’s unique Weekly Shadow Skill unlocks at <b class="text-cyan-300">Pet C-Rank (700 XP)</b>.</div>
+                                    ${ownPet ? `<div class="text-[10px] font-mono text-gray-400 mt-1">Need ${need} more Pet XP to reveal it.</div>` : ''}
+                                    <button type="button" onclick="App.Pet.closeModal()" class="mt-4 w-full py-2 rounded text-[10px] font-black uppercase tracking-wider bg-cyan-600 hover:bg-cyan-500 text-white cursor-pointer">Close</button>
+                                </div>
+                            `);
+                            return;
+                        }
                         const cdMs = ownPet ? this.getCooldownRemaining(ownPet) : 0;
 
                         let statusPill = `<span class="inline-block px-2 py-0.5 rounded-full text-[9px] font-mono bg-blue-950/70 border border-blue-400/50 text-blue-200">Unlocks at Pet C-Rank (700 XP)</span>`;
@@ -2727,7 +2782,8 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         }
 
                         const activeTierKey = (rank === 'S') ? 'S' : ((rank === 'B' || rank === 'A') ? 'B–A' : (rank === 'C' ? 'C' : ''));
-                        const tierRows = g.tiers.map(t => {
+                        const maxTierIdx = (rank === 'S') ? 2 : ((rank === 'B' || rank === 'A') ? 1 : 0);
+                        const tierRows = g.tiers.slice(0, maxTierIdx + 1).map(t => {
                             const hi = activeTierKey === t.rank;
                             return `<div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded text-[10px] border ${hi ? 'bg-fuchsia-950/60 border-fuchsia-400/70 text-white' : 'bg-black/50 border-gray-800 text-gray-300'}">
                                 <span class="font-bold shrink-0 ${hi ? 'text-fuchsia-300' : 'text-gray-400'}">${t.label}${hi ? ' ★' : ''}</span>
@@ -2792,9 +2848,9 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         const validTabs = ['basics', 'ranks', 'skills', 'duel', 'moves'];
                         this.guideTab = validTabs.includes(tab) ? tab : 'basics';
                         if (focusSpeciesId) this.guideMoveSpecies = focusSpeciesId;
-                        if (!this.guideMoveSpecies) {
+                        else {
                             const h = this.getCurrentHunter();
-                            this.guideMoveSpecies = (h && h.Pet && h.Pet.species) ? h.Pet.species : 'igris';
+                            this.guideMoveSpecies = (h && h.Pet && h.Pet.species) ? h.Pet.species : '';
                         }
 
                         const tabs = [
@@ -2815,7 +2871,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                                 <div class="system-header-box"><span class="system-bang-icon">!</span><span class="system-header-label text-xs">Shadow Pet Guidebook</span></div>
                                 <div class="text-[10px] text-gray-400 mt-1">Everything you need to raise, evolve &amp; duel your Shadow Companion.</div>
                             </div>
-                            <div class="grid grid-cols-5 gap-1 mb-3">${tabHtml}</div>
+                            <div id="pet-guide-tabs" class="grid grid-cols-5 gap-1 mb-3">${tabHtml}</div>
                             <div class="space-y-2.5 text-[11px] text-gray-200 leading-relaxed pb-1">
                                 ${this.renderGuideTab(this.guideTab, this.guideMoveSpecies)}
                             </div>
@@ -2840,7 +2896,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                             </div>
                             <div class="bg-black/60 border border-gray-800 rounded-lg p-3">
                                 <div class="text-[10px] font-black text-fuchsia-300 uppercase mb-1.5">4. Bond / Mood Tiers</div>
-                                <div class="text-[9px] text-gray-400 mb-2">Bond gently cools by ~15% per day without a pat or feed. Any care jumps it back up!</div>
+                                <div class="text-[9px] text-gray-400 mb-2">Bond gently cools by ~15%/day without care. Daily Pat restores <b>+25 Bond</b>; Feeding restores <b>+2 to +35 Bond</b> gradually.</div>
                                 <div class="space-y-1 text-[9px] font-mono">
                                     <div class="flex justify-between gap-2 bg-emerald-950/40 border border-emerald-500/40 rounded px-2 py-1"><span class="text-emerald-300 font-bold">90–100% Soulbound</span><span class="text-gray-200 text-right">+10% stats, +5% hit/crit, 1.3x Sync, 10% endure 1 HP</span></div>
                                     <div class="flex justify-between gap-2 bg-black/50 border border-gray-700 rounded px-2 py-1"><span class="text-cyan-200 font-bold">60–89% Loyal</span><span class="text-gray-300 text-right">Normal stats (1.0x), normal Sync</span></div>
@@ -2874,30 +2930,66 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         }
 
                         if (tab === 'skills') {
+                            if (!focusSpeciesId) {
+                                return `<div class="bg-black/60 border border-gray-800 rounded-lg p-5 text-center">
+                                    <div class="text-sm font-black text-gray-300 cinzel uppercase">Sealed Skill Dossier</div>
+                                    <div class="text-[10px] text-gray-400 mt-1.5">Awaken your Shadow Companion at <b class="text-cyan-300">C-Rank (250 Lifetime XP)</b> to reveal your companion’s unique Weekly Shadow Skill.</div>
+                                </div>`;
+                            }
+                            const sp = this.getSpecies(focusSpeciesId);
+                            const g = this.SKILL_GUIDES[sp.id];
+                            const hunter = this.getCurrentHunter();
+                            const ownPet = (hunter && hunter.Pet && hunter.Pet.species === sp.id) ? hunter.Pet : null;
+                            const rank = ownPet ? this.getRankInfo(ownPet.xp).rank : '';
+                            const unlocked = Boolean(rank && rank !== 'E' && rank !== 'D');
+                            if (!unlocked) {
+                                const need = ownPet ? Math.max(0, 700 - this.getRankInfo(ownPet.xp).xp) : 700;
+                                return `<div class="bg-black/60 border border-gray-800 rounded-lg p-5 text-center">
+                                    <div class="text-2xl mb-1.5">🔒</div>
+                                    <div class="text-sm font-black text-gray-300 cinzel uppercase">Skill Locked</div>
+                                    <div class="text-[10px] text-gray-400 mt-1.5">Evolve <b class="text-white">${sp.name}</b> to <b class="text-cyan-300">Pet C-Rank (700 XP)</b> to reveal its Weekly Shadow Skill.${ownPet ? ` (${need} XP remaining)` : ''}</div>
+                                </div>`;
+                            }
+                            const activeTierKey = (rank === 'S') ? 'S' : ((rank === 'B' || rank === 'A') ? 'B–A' : 'C');
+                            const maxTierIdx = (rank === 'S') ? 2 : ((rank === 'B' || rank === 'A') ? 1 : 0);
                             return `
-                            <div class="text-[10px] text-gray-300 bg-black/50 border border-gray-800 rounded p-2.5">
-                                Every Shadow unlocks its unique <b class="text-fuchsia-300">Weekly Shadow Skill at Pet C-Rank (700 XP)</b> with a <b class="text-white">7-day cooldown</b>. Tap any skill to see its full tier scaling and tip.
-                            </div>
-                            <div class="space-y-1.5">
-                                ${this.SPECIES.map(s => {
-                                    const isMine = focusSpeciesId === s.id;
-                                    return `<div class="flex items-center gap-2.5 bg-black/60 border rounded-lg p-2.5 ${isMine ? 'border-cyan-400/80 shadow-[0_0_12px_rgba(0,212,255,0.2)]' : 'border-gray-800'}">
-                                        <img src="${s.src}" class="w-10 h-10 object-contain shrink-0" style="filter:drop-shadow(0 0 6px ${s.accent});" alt="${s.name}">
-                                        <div class="flex-1 min-w-0">
-                                            <div class="flex items-center gap-1.5">
-                                                <span class="text-[10px] font-black text-white cinzel">${s.name}</span>
-                                                <span class="text-[9px] font-bold" style="color:${s.accent}">${s.skillName}</span>
-                                                ${isMine ? '<span class="text-[8px] font-mono text-cyan-300">(YOU)</span>' : ''}
-                                            </div>
-                                            <div class="text-[9px] text-gray-300 mt-0.5">${s.skillDesc}</div>
-                                        </div>
-                                        <button type="button" onclick="App.Pet.openSkillInfo('${s.id}','')" class="w-7 h-7 shrink-0 rounded-full border border-cyan-500/60 bg-cyan-950/70 hover:bg-cyan-700 text-cyan-200 font-black text-xs flex items-center justify-center cursor-pointer">?</button>
-                                    </div>`;
-                                }).join('')}
+                            <div class="bg-black/60 border rounded-lg p-3" style="border-color:${sp.accent}77;">
+                                <div class="flex items-center gap-3 mb-2.5">
+                                    <img src="${sp.src}" class="w-12 h-12 object-contain shrink-0" style="filter:drop-shadow(0 0 8px ${sp.accent});" alt="${sp.name}">
+                                    <div class="min-w-0">
+                                        <div class="text-[9px] font-mono uppercase" style="color:${sp.accent}">${sp.name} · Weekly Shadow Skill</div>
+                                        <div class="text-sm font-black text-white cinzel">${sp.skillName}</div>
+                                        <div class="text-[9px] font-mono text-gray-400">7-day cooldown</div>
+                                    </div>
+                                </div>
+                                <p class="text-[10px] text-gray-200 leading-relaxed mb-2.5">${g.how}</p>
+                                <div class="space-y-1 mb-2.5">
+                                    ${g.tiers.slice(0, maxTierIdx + 1).map(t => {
+                                        const hi = activeTierKey === t.rank;
+                                        return `<div class="flex items-center justify-between gap-2 px-2 py-1 rounded text-[9px] border ${hi ? 'bg-fuchsia-950/60 border-fuchsia-400/70 text-white' : 'bg-black/50 border-gray-800 text-gray-300'}">
+                                            <span class="font-bold ${hi ? 'text-fuchsia-300' : 'text-gray-400'}">${t.label}${hi ? ' ★' : ''}</span>
+                                            <span class="font-mono text-right">${t.value}</span>
+                                        </div>`;
+                                    }).join('')}
+                                </div>
+                                <div class="bg-cyan-950/35 border border-cyan-500/40 rounded p-2 text-[9px] text-cyan-100">
+                                    <b class="text-cyan-300">💡 Tip:</b> ${g.tip}
+                                </div>
                             </div>`;
                         }
 
                         if (tab === 'duel') {
+                            const selArch = (focusSpeciesId && window.App && App.PetDuel && App.PetDuel.ARCHETYPES) ? App.PetDuel.ARCHETYPES[focusSpeciesId] : null;
+                            const mySp = focusSpeciesId ? this.getSpecies(focusSpeciesId) : null;
+                            const matchupBlock = (selArch && mySp)
+                                ? `<div class="bg-black/60 border border-gray-800 rounded-lg p-3">
+                                    <div class="text-[10px] font-black text-emerald-300 uppercase mb-1">Your Matchup Advantage (+15% DMG &amp; +5% Hit)</div>
+                                    <div class="text-[10px] text-gray-200"><b style="color:${mySp.accent}">${mySp.name}</b> (${selArch.role}) is strong vs <b class="text-emerald-300">${selArch.beats.map(b => this.getSpecies(b).name).join(' & ')}</b>.</div>
+                                   </div>`
+                                : `<div class="bg-black/60 border border-gray-800 rounded-lg p-3">
+                                    <div class="text-[10px] font-black text-emerald-300 uppercase mb-1">Type Matchups</div>
+                                    <div class="text-[10px] text-gray-300">Each Shadow Archetype has advantage against 2 rival Shadows for <b>+15% DMG</b> and <b>+5% Hit</b>. Awaken a companion to reveal yours!</div>
+                                   </div>`;
                             return `
                             <div class="bg-black/60 border border-fuchsia-500/40 rounded-lg p-3">
                                 <div class="text-[10px] font-black text-fuchsia-300 uppercase mb-1">Live Two-Phone Turn Flow</div>
@@ -2927,44 +3019,45 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                                     <div class="text-gray-300">At 100%, next strike gets +18% DMG (+25% S) &amp; +8% Hit (S min 80% Hit).</div>
                                 </div>
                             </div>
-                            <div class="bg-black/60 border border-gray-800 rounded-lg p-3">
-                                <div class="text-[10px] font-black text-emerald-300 uppercase mb-1.5">Type Matchups (+15% DMG &amp; +5% Hit)</div>
-                                <div class="grid grid-cols-2 gap-1 text-[9px] font-mono">
-                                    ${this.SPECIES.map(s => {
-                                        const arch = (window.App && App.PetDuel && App.PetDuel.ARCHETYPES) ? App.PetDuel.ARCHETYPES[s.id] : null;
-                                        const beats = arch ? arch.beats.map(b => this.getSpecies(b).name).join(', ') : '';
-                                        return `<div class="bg-gray-900/70 border border-gray-800 rounded px-2 py-1"><b style="color:${s.accent}">${s.name}</b> → <span class="text-gray-300">${beats}</span></div>`;
-                                    }).join('')}
-                                </div>
-                            </div>
+                            ${matchupBlock}
                             <div class="bg-black/60 border border-gray-800 rounded-lg p-3">
                                 <div class="text-[10px] font-black text-amber-300 uppercase mb-1">Rewards &amp; Fair-Play Rules</div>
                                 <div class="text-[10px] text-gray-300 space-y-1">
                                     <div>• <b>Friendly Spar:</b> +3 Win / +1 Loss Pet XP (no Ranked Pts).</div>
                                     <div>• <b>Ranked Duel:</b> +25 Win / -10 Loss Pts (min 0), +8 / +3 Pet XP. Forfeit = -15 Pts.</div>
+                                    <div>• <b>Anti-Win-Trade:</b> Early forfeit (&lt;2 turns) grants 0 Ranked reward to the winner; forfeiter still takes -15 Pts.</div>
                                     <div>• <b>Rank-Gap Scaling:</b> When Equalized is OFF, big upsets earn +45 Pts &amp; stomps earn +5 Pts.</div>
-                                    <div>• <b>Anti-Farm Caps:</b> Max 5 rewarded duels/day per mode, max 2 vs same opponent/day, min 2 turns for Ranked Pts.</div>
-                                    <div>• <b>Equalized Arena:</b> Teacher-controlled toggle in Cloud/Mobile Command that compresses Level/Rank gaps by ~50%.</div>
+                                    <div>• <b>Daily Caps:</b> Max 5 rewarded duels/day per mode &amp; max 2 vs same opponent/day.</div>
+                                    <div>• <b>Equalized Arena:</b> Teacher-controlled toggle in Cloud/Mobile Command (~50% gap compression).</div>
                                 </div>
                             </div>`;
                         }
 
-                        // 'moves' tab
-                        const selId = focusSpeciesId || 'igris';
-                        const sp = this.getSpecies(selId);
-                        const moves = (window.App && App.PetDuel && App.PetDuel.MOVES) ? (App.PetDuel.MOVES[selId] || App.PetDuel.MOVES.igris) : {};
-                        const arch = (window.App && App.PetDuel && App.PetDuel.ARCHETYPES) ? App.PetDuel.ARCHETYPES[selId] : null;
-                        const picker = this.SPECIES.map(s => {
-                            const active = s.id === selId;
-                            return `<button type="button" onclick="App.Pet.openGuidebook('moves','${s.id}')" class="p-1.5 rounded border text-center cursor-pointer transition-all ${active ? 'border-cyan-400 bg-cyan-950/70' : 'border-gray-800 bg-gray-900/70 hover:border-gray-600'}">
-                                <img src="${s.src}" class="w-8 h-8 mx-auto object-contain" alt="${s.name}">
-                                <div class="text-[8px] font-bold text-white truncate mt-0.5">${s.name}</div>
-                            </button>`;
-                        }).join('');
-
+                        // 'moves' tab — ONLY the one chosen pet!
+                        if (!focusSpeciesId) {
+                            return `<div class="bg-black/60 border border-gray-800 rounded-lg p-5 text-center">
+                                <div class="text-sm font-black text-gray-300 cinzel uppercase">Sealed Move Dossier</div>
+                                <div class="text-[10px] text-gray-400 mt-1.5">Awaken your Shadow Companion at <b class="text-cyan-300">C-Rank (250 Lifetime XP)</b> to view your companion’s 4 Duel Moves.</div>
+                            </div>`;
+                        }
+                        const sp = this.getSpecies(focusSpeciesId);
+                        const hunter = this.getCurrentHunter();
+                        const ownPet = (hunter && hunter.Pet && hunter.Pet.species === sp.id) ? hunter.Pet : null;
+                        const petRank = ownPet ? this.getRankInfo(ownPet.xp).rank : 'E';
+                        const rankOrdMap = (window.App && App.PetDuel && App.PetDuel.RANK_ORD) ? App.PetDuel.RANK_ORD : { E:0, D:1, C:2, B:3, A:4, S:5 };
+                        const myOrd = rankOrdMap[petRank] || 0;
+                        const moves = (window.App && App.PetDuel && App.PetDuel.MOVES) ? (App.PetDuel.MOVES[focusSpeciesId] || App.PetDuel.MOVES.igris) : {};
+                        const arch = (window.App && App.PetDuel && App.PetDuel.ARCHETYPES) ? App.PetDuel.ARCHETYPES[focusSpeciesId] : null;
                         const moveCards = ['basic', 'guard', 'heavy', 'ult'].map(k => {
                             const mv = moves[k];
                             if (!mv) return '';
+                            const isUnlocked = myOrd >= (rankOrdMap[mv.unlock] || 0);
+                            if (!isUnlocked) {
+                                return `<div class="flex items-center justify-between bg-gray-950/70 border border-gray-800 rounded-lg p-2.5 text-[10px] font-mono text-gray-500">
+                                    <span>🔒 Locked ${k === 'ult' ? 'Ultimate' : (k === 'def' || k === 'guard' ? 'Defense' : 'Attack')} Move</span>
+                                    <span class="text-[9px] text-gray-400">Unlocks at ${mv.unlock}-Rank</span>
+                                </div>`;
+                            }
                             const costLbl = mv.cost < 0 ? '+1 EN' : (mv.cost === 0 ? '0 EN' : `${mv.cost} EN`);
                             const badgeColor = mv.type === 'ult' ? 'text-fuchsia-300 border-fuchsia-500/60 bg-fuchsia-950/60' : (mv.type === 'def' ? 'text-emerald-300 border-emerald-500/60 bg-emerald-950/60' : 'text-cyan-300 border-cyan-500/60 bg-cyan-950/60');
                             return `<div class="flex items-center gap-2 bg-black/60 border border-gray-800 rounded-lg p-2.5">
@@ -2976,12 +3069,11 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                                     </div>
                                     <div class="text-[9px] text-gray-300 mt-0.5">${mv.desc}</div>
                                 </div>
-                                <button type="button" onclick="App.PetDuel.openMoveInfo('${selId}','${mv.id}')" class="w-7 h-7 shrink-0 rounded-full border border-cyan-500/60 bg-cyan-950/70 hover:bg-cyan-700 text-cyan-200 font-black text-xs flex items-center justify-center cursor-pointer">?</button>
+                                <button type="button" onclick="App.PetDuel.openMoveInfo('${focusSpeciesId}','${mv.id}')" class="w-7 h-7 shrink-0 rounded-full border border-cyan-500/60 bg-cyan-950/70 hover:bg-cyan-700 text-cyan-200 font-black text-xs flex items-center justify-center cursor-pointer">?</button>
                             </div>`;
                         }).join('');
 
                         return `
-                        <div class="grid grid-cols-6 gap-1">${picker}</div>
                         <div class="bg-black/60 border rounded-lg p-2.5 flex items-center gap-2.5" style="border-color:${sp.accent}77;">
                             <img src="${sp.src}" class="w-11 h-11 object-contain shrink-0" style="filter:drop-shadow(0 0 8px ${sp.accent});" alt="${sp.name}">
                             <div class="min-w-0">
@@ -3073,6 +3165,21 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         const sp = App.Pet.getSpecies(speciesId);
                         const mv = (this.MOVES[sp.id] || this.MOVES.igris)[moveId];
                         if (!mv) return;
+                        const h = App.Pet.getCurrentHunter();
+                        const ownPet = (h && h.Pet && h.Pet.species === sp.id) ? h.Pet : null;
+                        const myRank = ownPet ? App.Pet.getRankInfo(ownPet.xp).rank : 'E';
+                        if ((this.RANK_ORD[myRank] || 0) < (this.RANK_ORD[mv.unlock] || 0)) {
+                            App.Pet.openModal(`
+                                <button type="button" onclick="App.Pet.closeModal()" class="absolute top-3 right-3 text-gray-400 hover:text-white bg-gray-800/80 hover:bg-red-600/80 rounded-full w-8 h-8 flex items-center justify-center cursor-pointer">&times;</button>
+                                <div class="text-center py-4">
+                                    <div class="text-3xl mb-2">🔒</div>
+                                    <div class="text-sm font-black text-white cinzel uppercase">Move Locked</div>
+                                    <div class="text-[11px] text-gray-300 mt-1.5">This move unlocks at <b class="text-cyan-300">Pet ${mv.unlock}-Rank</b>.</div>
+                                    <button type="button" onclick="App.Pet.closeModal()" class="mt-4 w-full py-2 rounded text-[10px] font-black uppercase tracking-wider bg-cyan-600 hover:bg-cyan-500 text-white cursor-pointer">Close</button>
+                                </div>
+                            `);
+                            return;
+                        }
                         const detail = (this.MOVE_DETAILS[sp.id] && this.MOVE_DETAILS[sp.id][moveId]) || mv.desc;
                         const costLbl = mv.cost < 0 ? '+1 EN (Gains Energy)' : (mv.cost === 0 ? '0 EN (Free)' : `${mv.cost} EN`);
                         const typeLbl = mv.type === 'ult' ? 'ULTIMATE ATTACK' : (mv.type === 'def' ? 'DEFENSE / GUARD' : 'ATTACK');
@@ -3150,7 +3257,9 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                             if (!hid) return;
                             const activeMatchId = this.match && (this.match.status === 'pending' || this.match.status === 'active') ? this.match.matchId : '';
                             try {
-                                const url = `${API_URL}?op=pollDuel&hunterId=${encodeURIComponent(hid)}${activeMatchId ? '&matchId=' + encodeURIComponent(activeMatchId) : ''}&_t=${Date.now()}`;
+                                const st = App.API.getSessionToken ? App.API.getSessionToken() : '';
+                                if (!st) return;
+                                const url = `${API_URL}?op=pollDuel&hunterId=${encodeURIComponent(hid)}&sessionToken=${encodeURIComponent(st)}${activeMatchId ? '&matchId=' + encodeURIComponent(activeMatchId) : ''}&_t=${Date.now()}`;
                                 const res = await fetch(url);
                                 if (!res.ok) return;
                                 const data = await res.json();
@@ -3172,7 +3281,9 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                             const hid = this.getSelfId();
                             if (!hid) return;
                             try {
-                                const res = await fetch(`${API_URL}?op=pollDuel&hunterId=${encodeURIComponent(hid)}&matchId=${encodeURIComponent(this.match.matchId)}&_t=${Date.now()}`);
+                                const st = App.API.getSessionToken ? App.API.getSessionToken() : '';
+                                if (!st) return;
+                                const res = await fetch(`${API_URL}?op=pollDuel&hunterId=${encodeURIComponent(hid)}&sessionToken=${encodeURIComponent(st)}&matchId=${encodeURIComponent(this.match.matchId)}&_t=${Date.now()}`);
                                 if (!res.ok) return;
                                 const data = await res.json();
                                 if (data.status === 'success' && data.match) this.handleMatchUpdate(data.match);
@@ -3200,12 +3311,18 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                     openLobby(prefillId = '') {
                         const hid = this.getSelfId();
                         const selfH = hid ? App.Helpers.findHunter(hid) : null;
-                        if (!selfH) return App.UI.showToast('Log in via Hunter Interface first to duel!', true);
+                        if (!selfH || !App.API.getSessionToken()) return App.UI.showToast('Log in via Hunter Interface first to duel!', true);
                         if (!selfH.Pet || !selfH.Pet.species) return App.UI.showToast('Awaken your Shadow Companion at C-Rank first!', true);
                         this.inLobby = true;
                         this.match = null;
                         this.showOverlay();
                         const eq = this.isEqualizedEnabled();
+                        const bondNow = App.Pet.getBond(selfH.Pet);
+                        const todayKey = new Date().toISOString().slice(0, 10);
+                        const sameDay = selfH.Pet.duelDate === todayKey;
+                        const frUsed = sameDay ? (Number(selfH.Pet.duelFriendlyToday) || 0) : 0;
+                        const rkUsed = sameDay ? (Number(selfH.Pet.duelRankedToday) || 0) : 0;
+                        const bondWarn = bondNow < 30 ? `<div class="mb-3 px-2.5 py-1.5 rounded bg-amber-950/60 border border-amber-500/60 text-[10px] text-amber-200 text-center">⚠ Bond is <b>${bondNow}% (Resting)</b> — pet suffers -16% stats &amp; no crits in duels! Pat or feed first.</div>` : '';
                         const c = document.getElementById('pet-duel-content');
                         c.innerHTML = `
                             <div class="system-panel rounded-sm p-5 relative">
@@ -3219,6 +3336,8 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                                     </div>
                                 </div>
 
+                                ${bondWarn}
+                                <div class="text-[9px] font-mono text-center text-gray-400 mb-2">Today’s rewarded duels: Friendly <b class="text-cyan-300">${frUsed}/5</b> · Ranked <b class="text-fuchsia-300">${rkUsed}/5</b></div>
                                 <div class="grid grid-cols-2 gap-2 mb-4">
                                     <button type="button" onclick="App.PetDuel.setMode('friendly')" data-duel-mode="friendly" class="py-2.5 rounded text-xs font-black uppercase tracking-wider border transition-all cursor-pointer ${this.mode === 'friendly' ? 'bg-cyan-700/60 border-cyan-300 text-white' : 'bg-gray-900 border-gray-700 text-gray-400'}">
                                         Friendly Spar<div class="text-[9px] font-normal opacity-80">+3/+1 Pet XP · 1 Shield</div>
@@ -3267,6 +3386,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                             const res = await App.API.postAction('petDuelInvite', { fromId, toId, mode: this.mode });
                             if (res.status !== 'success') return App.UI.showToast(res.message || 'Challenge failed.', true);
                             this.match = { matchId: res.matchId, status: 'pending', mode: this.mode, equalized: res.invite.equalized, invite: res.invite };
+                            if (res.rewardNotice) App.UI.showToast(res.rewardNotice, false);
                             this.renderWaiting(res.invite);
                             this.startFastPoll();
                         } catch (e) {
@@ -3352,7 +3472,8 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                                 this.startFastPoll();
                             } else {
                                 const hid = this.getSelfId();
-                                if (m.pending && m.pending[hid]) {
+                                const pIds = Array.isArray(m.pendingIds) ? m.pendingIds : Object.keys(m.pending || {});
+                                if (pIds.some(x => String(x).toLowerCase() === String(hid).toLowerCase())) {
                                     const st = document.getElementById('duel-turn-status');
                                     if (st) st.textContent = 'Move locked! Waiting for opponent...';
                                 }
@@ -3374,7 +3495,8 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         const oppInfo = App.Pet.getRankInfo(opp.xp);
                         const myMoves = this.MOVES[me.species] || this.MOVES.igris;
                         const myOrd = this.RANK_ORD[me.rank] || 0;
-                        const locked = Boolean(m.pending && m.pending[hid]);
+                        const pIds = Array.isArray(m.pendingIds) ? m.pendingIds : Object.keys(m.pending || {});
+                        const locked = pIds.some(x => String(x).toLowerCase() === String(hid).toLowerCase());
 
                         const lastEvents = (m.lastRound && m.lastRound.events) ? m.lastRound.events.map(e => `<div class="text-[10px] ${e.type==='miss'?'text-gray-400':e.type==='hit'?'text-amber-200':'text-cyan-200'}">${App.Helpers.escHtml(e.text)}</div>`).join('') : '<div class="text-[10px] text-gray-500 italic">Duel started! Choose your move.</div>';
 
@@ -3522,6 +3644,10 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                     renderFinished(m) {
                         this.showOverlay();
                         if (this.countdownTimer) { clearInterval(this.countdownTimer); this.countdownTimer = null; }
+                        if (this.pollTimer) { clearInterval(this.pollTimer); this.pollTimer = null; }
+                        if (this.lastRenderedTurn === -999 && m.matchId === (this._finishedMatchId || '')) return;
+                        this._finishedMatchId = m.matchId;
+                        this.lastRenderedTurn = -999;
                         const hid = this.getSelfId();
                         const won = m.winnerId && m.winnerId === hid;
                         const draw = !m.winnerId;
@@ -3592,6 +3718,191 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                             </div>
                             ${rows || '<div class="text-gray-500 text-center italic py-12 bg-gray-900/20 border border-gray-800 rounded-lg text-xs">No Ranked Pet Duels recorded this term yet.</div>'}
                         `;
+                    }
+                },
+
+                // --- NATURAL SWIPE GESTURE NAVIGATION & EXIT VERIFY (v2.1.0) ---
+                Swipe: {
+                    startX: 0,
+                    startY: 0,
+                    startTime: 0,
+                    tracking: false,
+                    lastExitAt: 0,
+                    EXIT_WINDOW_MS: 2400,
+
+                    init() {
+                        if (this._bound) return;
+                        this._bound = true;
+                        document.addEventListener('touchstart', (e) => this.onStart(e), { passive: true });
+                        document.addEventListener('touchmove', (e) => this.onMove(e), { passive: true });
+                        document.addEventListener('touchend', (e) => this.onEnd(e), { passive: true });
+                        document.addEventListener('touchcancel', () => this.resetIndicators(), { passive: true });
+                    },
+
+                    isIgnoredTarget(target) {
+                        if (!target || !target.closest) return false;
+                        if (target.closest('input, textarea, select, [data-no-swipe]')) return true;
+                        let el = target;
+                        while (el && el !== document.body) {
+                            if (el.scrollWidth > el.clientWidth + 6) {
+                                const style = window.getComputedStyle(el);
+                                if (style.overflowX === 'auto' || style.overflowX === 'scroll') return true;
+                            }
+                            el = el.parentElement;
+                        }
+                        return false;
+                    },
+
+                    isBlockedScreen() {
+                        const scan = document.getElementById('scanner-overlay');
+                        if (scan && !scan.classList.contains('hidden')) return true;
+                        const inv = document.getElementById('pet-duel-invite-overlay');
+                        if (inv && !inv.classList.contains('hidden')) return true;
+                        const duel = document.getElementById('pet-duel-overlay');
+                        if (duel && !duel.classList.contains('hidden') && App.PetDuel && App.PetDuel.match && App.PetDuel.match.status === 'active') return true;
+                        const vs = document.getElementById('vs-interface');
+                        if (vs && !vs.classList.contains('hidden') && App.state.vs && App.state.vs.phase === 'battle') return true;
+                        return false;
+                    },
+
+                    resetIndicators() {
+                        const l = document.getElementById('swipe-ind-left');
+                        const r = document.getElementById('swipe-ind-right');
+                        if (l) l.style.opacity = '0';
+                        if (r) r.style.opacity = '0';
+                        this.tracking = false;
+                    },
+
+                    onStart(e) {
+                        if (!e.touches || e.touches.length !== 1) return this.resetIndicators();
+                        if (this.isBlockedScreen() || this.isIgnoredTarget(e.target)) return this.resetIndicators();
+                        const t = e.touches[0];
+                        this.startX = t.clientX;
+                        this.startY = t.clientY;
+                        this.startTime = Date.now();
+                        this.tracking = true;
+                    },
+
+                    onMove(e) {
+                        if (!this.tracking || !e.touches || e.touches.length !== 1) return;
+                        const dx = e.touches[0].clientX - this.startX;
+                        const dy = e.touches[0].clientY - this.startY;
+                        const l = document.getElementById('swipe-ind-left');
+                        const r = document.getElementById('swipe-ind-right');
+                        if (Math.abs(dx) > 18 && Math.abs(dx) > Math.abs(dy) * 1.35) {
+                            const alpha = Math.min(0.9, (Math.abs(dx) - 18) / 80);
+                            if (dx > 0) {
+                                if (l) l.style.opacity = String(alpha);
+                                if (r) r.style.opacity = '0';
+                            } else {
+                                if (r) r.style.opacity = String(alpha);
+                                if (l) l.style.opacity = '0';
+                            }
+                        } else {
+                            if (l) l.style.opacity = '0';
+                            if (r) r.style.opacity = '0';
+                        }
+                    },
+
+                    onEnd(e) {
+                        if (!this.tracking) return;
+                        const t = e.changedTouches && e.changedTouches[0];
+                        const dx = t ? (t.clientX - this.startX) : 0;
+                        const dy = t ? (t.clientY - this.startY) : 0;
+                        const dt = Date.now() - this.startTime;
+                        const edgeStart = this.startX < 44;
+                        this.resetIndicators();
+
+                        if (dt > 900 || Math.abs(dx) < 68 || Math.abs(dx) <= Math.abs(dy) * 1.6) return;
+                        const dir = dx > 0 ? 'right' : 'left'; // right = back, left = forward
+                        this.handleSwipe(dir, edgeStart);
+                    },
+
+                    handleSwipe(dir, edgeStart) {
+                        // 1. Pet Modal / Guidebook tabs
+                        const petModal = document.getElementById('pet-modal-overlay');
+                        if (petModal && !petModal.classList.contains('hidden')) {
+                            if (document.getElementById('pet-guide-tabs')) {
+                                const tabs = ['basics', 'ranks', 'skills', 'duel', 'moves'];
+                                const idx = Math.max(0, tabs.indexOf(App.Pet.guideTab));
+                                if (dir === 'left' && idx < tabs.length - 1) {
+                                    App.Pet.openGuidebook(tabs[idx + 1], App.Pet.guideMoveSpecies);
+                                } else if (dir === 'right') {
+                                    if (idx > 0) App.Pet.openGuidebook(tabs[idx - 1], App.Pet.guideMoveSpecies);
+                                    else App.Pet.closeModal();
+                                }
+                                return;
+                            }
+                            if (dir === 'right' && edgeStart) App.Pet.closeModal();
+                            return;
+                        }
+
+                        // 2. Other dismissible overlays on edge right-swipe
+                        if (dir === 'right' && edgeStart) {
+                            for (const [id, fn] of [
+                                ['auth-overlay', () => App.Auth && App.Auth.close()],
+                                ['license-overlay', () => App.License && App.License.close()],
+                                ['pwa-install-overlay', () => App.PWA && App.PWA.dismissPrompt && App.PWA.dismissPrompt()]
+                            ]) {
+                                const ov = document.getElementById(id);
+                                if (ov && !ov.classList.contains('hidden')) { fn(); return; }
+                            }
+                        }
+
+                        // 3. Pet Duel Lobby
+                        const duelOv = document.getElementById('pet-duel-overlay');
+                        if (duelOv && !duelOv.classList.contains('hidden')) {
+                            if (dir === 'right' && App.PetDuel && App.PetDuel.inLobby) App.PetDuel.hideOverlay();
+                            return;
+                        }
+
+                        // 4. VS Setup -> back to Standby
+                        const vs = document.getElementById('vs-interface');
+                        if (vs && !vs.classList.contains('hidden')) {
+                            if (dir === 'right' && App.VS) App.VS.exitMode();
+                            return;
+                        }
+
+                        // 5. Status / Profile Tabs
+                        const status = document.getElementById('status');
+                        if (status && !status.classList.contains('hidden')) {
+                            const visibleTabs = ['stats', 'quests', 'egs', 'leaderboard', 'recognitions']
+                                .filter(t => document.getElementById('btn-' + t));
+                            const idx = Math.max(0, visibleTabs.indexOf(App.state.activeTab));
+                            if (dir === 'left' && idx < visibleTabs.length - 1) {
+                                App.Profile.switchTab(visibleTabs[idx + 1]);
+                            } else if (dir === 'right') {
+                                if (idx > 0) App.Profile.switchTab(visibleTabs[idx - 1]);
+                                else App.Profile.close();
+                            }
+                            return;
+                        }
+
+                        // 6. Standby (Root screen)
+                        const standby = document.getElementById('standby');
+                        if (standby && !standby.classList.contains('hidden')) {
+                            if (dir === 'left' && App.state.isLoggedIn && App.state.currentHunterId) {
+                                const h = App.Helpers.findHunter(App.state.currentHunterId);
+                                if (h) App.Profile.render(h);
+                                return;
+                            }
+                            if (dir === 'right') {
+                                const now = Date.now();
+                                if (now - this.lastExitAt <= this.EXIT_WINDOW_MS) {
+                                    this.lastExitAt = 0;
+                                    try {
+                                        if (window.history && window.history.length > 1) window.history.back();
+                                        else window.close();
+                                    } catch (e) {}
+                                    setTimeout(() => {
+                                        if (App.UI) App.UI.showToast('Use your device Home/Back button to exit.');
+                                    }, 350);
+                                } else {
+                                    this.lastExitAt = now;
+                                    if (App.UI) App.UI.showToast('Swipe again to exit');
+                                }
+                            }
+                        }
                     }
                 },
 
@@ -3800,6 +4111,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                                 await App.API.refreshData();
                             }
 
+                            if (res.sessionToken) App.API.setSessionToken(res.sessionToken);
                             document.getElementById('auth-login-password').value = '';
                             this.close();
                             App.Profile.login(res.hunterId);
@@ -3857,6 +4169,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                                 return;
                             }
 
+                            if (res.sessionToken) App.API.setSessionToken(res.sessionToken);
                             document.getElementById('auth-reg-password').value = '';
                             document.getElementById('auth-reg-confirm').value = '';
 
@@ -4443,6 +4756,15 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                     },
 
                     logout() {
+                        const oldTok = App.API.getSessionToken ? App.API.getSessionToken() : '';
+                        if (oldTok) {
+                            fetch(API_URL, {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                                body: JSON.stringify({ op: 'logoutHunterAccount', sessionToken: oldTok })
+                            }).catch(() => {});
+                        }
+                        if (App.API.setSessionToken) App.API.setSessionToken('');
                         localStorage.removeItem('hunter_id');
                         App.state.isLoggedIn = false;
                         App.state.currentHunterId = null;
@@ -5608,17 +5930,20 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         document.getElementById('cert-container-' + certId).style.display = 'none';
                         App.UI.showToast("Deleting Certificate...");
 
-                        fetch(API_URL, {
-                            method: 'POST',
-                            mode: 'no-cors',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({
-                                op: 'deleteCertificate',
-                                hunterId: hunterId,
-                                certId: certId
-                            })
-                        }).then(() => {
-                            App.UI.showToast("Certificate Deleted");
+                        App.API.postAction('deleteCertificate', {
+                            hunterId: hunterId,
+                            certId: certId
+                        }).then((res) => {
+                            if (res && res.status === 'success') App.UI.showToast("Certificate Deleted");
+                            else {
+                                const el = document.getElementById('cert-container-' + certId);
+                                if (el) el.style.display = '';
+                                App.UI.showToast((res && res.message) || "Delete failed.", true);
+                            }
+                        }).catch(() => {
+                            const el = document.getElementById('cert-container-' + certId);
+                            if (el) el.style.display = '';
+                            App.UI.showToast("Connection error.", true);
                         });
                     }
                 },

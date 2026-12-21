@@ -1,5 +1,6 @@
 /*
 CHANGELOG:
+v1.0.10 - 2026-12-21 - Fix - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v2.1.0 for sessionToken auth, single-pet Guidebook, and natural swipe navigation.
 v1.0.9 - 2026-12-21 - Fix - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v2.0.1 for Shadow Pet Guidebook and (?) skill explanations.
 v1.0.8 - 2026-12-21 - Fix - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v2.0.0 for live two-phone Shadow Pet Duel Arena.
 v1.0.7 - 2026-12-21 - Fix - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v1.9.0 for Shadow Companion (Pet) System.
@@ -12,7 +13,7 @@ v1.0.1 - 2026-12-15 12:56:00 - Fix - Cache Version Bump: Updated CACHE_NAME to h
 v1.0.0 - 2026-12-15 10:55:00 - New Feature - Initial Hunter Terminal PWA Service Worker: Added resilient shell caching and network-first navigation while bypassing Google Apps Script and proxy API requests.
 */
 
-const CACHE_NAME = 'hunter-terminal-shell-v2.0.1';
+const CACHE_NAME = 'hunter-terminal-shell-v2.1.0';
 const PRECACHE_URLS = [
     './',
     './manifest.json',
