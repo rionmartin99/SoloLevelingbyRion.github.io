@@ -1,5 +1,6 @@
 <!--
 CHANGELOG:
+v2.3.3 - 2026-12-22 - Fix - Faster PWA Auto-Updates: Registered sw.js with { updateViaCache: 'none' }, triggered reg.update() on launch and foreground resume, added safe single reload on controllerchange (skipped during active VS/Pet Duel battles), and bypassed HTTP cache for online navigation requests in sw.js.
 v2.3.2 - 2026-12-22 - Fix - Always-Visible Job Skills Card & Guide Button: Shown the Job Skills card header and 📖 Guide button even when viewing a profile without logging in (keeping My Skills strictly private to the logged-in owner and keeping other jobs hidden), and added a 📖 Full Guide button inside individual (?) skill modals.
 v2.3.1 - 2026-12-22 - UX & Academic Purity Update - Job Skills Guidebook & raw_score Trajectory Chart: Added a 4-tab Job Skills Guidebook (Basics, My Skills [own job only], Modes & VS, Rules & Anti-Abuse) with a 📖 Guide button on the Job Skills card header, and switched the Trajectory line chart from xp_awarded to raw_score to reflect pure academic scores.
 v2.3.0 - 2026-12-22 - New Feature & Security Hardening - Automated Job Skills & VS Mode Anti-Cheat: Added self-service Job Skills card on Status Tab (shows ONLY the student's own Job's 4 skills, E/D/C/S unlocks, AP & cooldown checks, guildmate picker, ? info modal, Term Badges, Grade Target Calculator & Combat Scout respecting Shadow Cloak), attached matchNonce idempotency & optional sessionToken attestation to VS Mode submissions, and updated Pet Duel/Leaderboards with Term Job Badges.
@@ -1737,7 +1738,25 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
 
                     init() {
                         if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
-                            navigator.serviceWorker.register('./sw.js').catch(err => console.warn('SW registration skipped:', err));
+                            const hadController = Boolean(navigator.serviceWorker.controller);
+                            let reloadedForUpdate = false;
+                            navigator.serviceWorker.addEventListener('controllerchange', () => {
+                                if (!hadController || reloadedForUpdate) return;
+                                if (window.App && App.state && App.state.vs && App.state.vs.active) return;
+                                if (window.App && App.PetDuel && App.PetDuel.match && App.PetDuel.match.status === 'active') return;
+                                reloadedForUpdate = true;
+                                location.reload();
+                            });
+                            navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+                                .then(reg => {
+                                    if (reg && typeof reg.update === 'function') {
+                                        reg.update().catch(() => {});
+                                        document.addEventListener('visibilitychange', () => {
+                                            if (!document.hidden) reg.update().catch(() => {});
+                                        });
+                                    }
+                                })
+                                .catch(err => console.warn('SW registration skipped:', err));
                         }
 
                         window.addEventListener('beforeinstallprompt', (e) => {

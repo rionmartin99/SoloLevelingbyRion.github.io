@@ -1,5 +1,6 @@
 /*
 CHANGELOG:
+v1.0.26 - 2026-12-22 - Fix - Fresh Online Navigation & Cache Bump: Updated CACHE_NAME to hunter-terminal-shell-v2.3.3 and fetched online navigation requests with cache:'no-store' so browsers/PWAs never get stuck on older cached HTML shells.
 v1.0.25 - 2026-12-22 - Fix - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v2.3.2 so the Job Skills header and 📖 Guide button are always visible on Hunter profiles (even when logged out/scanning QR).
 v1.0.24 - 2026-12-22 - Update - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v2.3.1 for Job Skills Guidebook and pure raw_score Trajectory chart.
 v1.0.23 - 2026-12-22 - Feature - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v2.3.0 for automated self-service Job Skills and VS Mode anti-cheat hardening.
@@ -28,7 +29,7 @@ v1.0.1 - 2026-12-15 12:56:00 - Fix - Cache Version Bump: Updated CACHE_NAME to h
 v1.0.0 - 2026-12-15 10:55:00 - New Feature - Initial Hunter Terminal PWA Service Worker: Added resilient shell caching and network-first navigation while bypassing Google Apps Script and proxy API requests.
 */
 
-const CACHE_NAME = 'hunter-terminal-shell-v2.3.2';
+const CACHE_NAME = 'hunter-terminal-shell-v2.3.3';
 const PRECACHE_URLS = [
     './',
     './manifest.json',
@@ -86,7 +87,9 @@ self.addEventListener('fetch', (event) => {
     }
 
     event.respondWith(
-        fetch(event.request)
+        (event.request.mode === 'navigate'
+            ? fetch(event.request, { cache: 'no-store' })
+            : fetch(event.request))
             .then((networkRes) => {
                 if (networkRes && networkRes.ok) {
                     const copy = networkRes.clone();
