@@ -1,5 +1,6 @@
 <!--
 CHANGELOG:
+v2.5.7 - 2026-12-23 - UI Polish - Fixed literal section template string in empty Attendance message and disabled Submit button when roster is empty.
 v2.5.6 - 2026-12-23 - Fix - Ongoing Repeatable Quests Visible: Shows active-season quests PLUS ongoing Repeatable quests (labeled ♾️ Ongoing) inside both Assistant Duty Quests and the Season Quest Checklist, while keeping past one-time quests hidden.
 v2.5.5 - 2026-12-23 - Reliability Polish - Error Guard, Version Tag & JobSkills Term Sync: Added try/catch error display inside App.Assistant.renderAttendanceTab (so a blank screen can never happen silently), clarified empty message when a section only contains Admin accounts (e.g., Ah-Jin), added compact v2.5.5 tag in Assistant Duty header, and synced App.JobSkills.getActiveTerm() with current_quarter.
 v2.5.4 - 2026-12-22 - Critical Hotfix - Fixed Blank Assistant Attendance Tab: Moved getDateClosedReason() onto App.Assistant (was misplaced in App.JobSkills, throwing TypeError before rendering the attendance roster).
@@ -2933,7 +2934,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         <div class="w-full max-w-3xl h-[94dvh] sm:h-[88dvh] bg-slate-950 border border-cyan-500/40 rounded-2xl shadow-[0_0_60px_rgba(6,182,212,0.2)] flex flex-col overflow-hidden">
                             <div class="px-4 py-3 border-b border-slate-800 bg-slate-900/80 flex items-center justify-between gap-2 shrink-0">
                                 <div class="min-w-0">
-                                    <div class="text-[9px] text-cyan-400 font-mono uppercase tracking-[0.25em]">Assistant Duty · Season ${this.esc(term)} <span class="opacity-50">· v2.5.6</span></div>
+                                    <div class="text-[9px] text-cyan-400 font-mono uppercase tracking-[0.25em]">Assistant Duty · Season ${this.esc(term)} <span class="opacity-50">· v2.5.7</span></div>
                                     <div class="text-sm sm:text-base font-black text-white cinzel truncate">${this.esc(this.curSection)}</div>
                                 </div>
                                 <div class="flex items-center gap-2 shrink-0">
@@ -3096,7 +3097,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                             ${this.getDateClosedReason(this.curDate) ? `<div class="px-3 py-2 rounded-lg bg-indigo-950/60 border border-indigo-400/50 text-indigo-200 text-[11px] font-mono text-center">📅 <b>No attendance required</b> — ${this.getDateClosedReason(this.curDate)==='weekend'?'Weekend (Saturday/Sunday)':'Holiday / No-Class Day'}. No penalty on non-class days.</div>` : ''}
                             ${this._syncingAtt ? `<div class="px-3 py-1 rounded-lg bg-slate-900 border border-cyan-500/30 text-cyan-300 text-[9px] font-mono">⏳ Checking saved records in background...</div>` : ''}
                             ${this.alreadySaved ? `<div class="px-3 py-1.5 rounded-lg bg-cyan-950/50 border border-cyan-500/40 text-cyan-200 text-[10px] font-mono">Already submitted for this date — saving will update existing records.</div>` : ''}
-                            ${roster.length === 0 ? '<div class="py-10 px-4 text-center text-xs text-slate-400 font-mono">No student accounts in <b>${this.esc(this.curSection)}</b>.<br><span class="text-[10px] text-slate-500">(Admin accounts like test guilds are excluded from attendance.)</span></div>' : renderGroup('Male', groups.Male) + renderGroup('Female', groups.Female) + renderGroup('Other', groups.Other)}
+                            ${roster.length === 0 ? `<div class="py-10 px-4 text-center text-xs text-slate-400 font-mono">No student accounts in <b>${this.esc(this.curSection)}</b>.<br><span class="text-[10px] text-slate-500">(Admin accounts like test guilds are excluded from attendance.)</span></div>` : renderGroup('Male', groups.Male) + renderGroup('Female', groups.Female) + renderGroup('Other', groups.Other)}
                         `;
                         if (keepScroll) body.scrollTop = prevScroll;
 
@@ -3109,7 +3110,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                                 <span class="text-amber-300">${c.L}L</span>
                                 <span class="text-sky-300">${c.E}E</span>
                             </div>
-                            ${this.getDateClosedReason(this.curDate) ? `<span class="px-3 py-2 rounded-xl bg-slate-800 border border-slate-600 text-slate-300 text-[10px] font-black uppercase">Blocked (${this.getDateClosedReason(this.curDate)==='weekend'?'Weekend':'Holiday'})</span>` : `<button id="asst-submit-btn" type="button" onclick="App.Assistant.submitAttendance()" class="px-4 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-[11px] font-black uppercase tracking-wider shadow cursor-pointer active:scale-95 transition">Submit Attendance</button>`}
+                            ${this.getDateClosedReason(this.curDate) ? `<span class="px-3 py-2 rounded-xl bg-slate-800 border border-slate-600 text-slate-300 text-[10px] font-black uppercase">Blocked (${this.getDateClosedReason(this.curDate)==='weekend'?'Weekend':'Holiday'})</span>` : `<button id="asst-submit-btn" type="button" onclick="App.Assistant.submitAttendance()" ${roster.length===0?'disabled':''} class="px-4 py-2.5 rounded-xl ${roster.length===0?'bg-slate-800 text-slate-500 cursor-not-allowed':'bg-cyan-600 hover:bg-cyan-500 text-white cursor-pointer active:scale-95'} text-[11px] font-black uppercase tracking-wider shadow transition">Submit Attendance</button>`}
                         </div>`;
                         } catch (err) {
                             body.innerHTML = `<div class="p-4 rounded-xl bg-red-950/60 border border-red-500/50 text-red-200 text-xs font-mono">Attendance error: ${this.esc(err && err.message ? err.message : err)}</div>`;
