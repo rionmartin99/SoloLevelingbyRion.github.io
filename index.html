@@ -1,5 +1,6 @@
 <!--
 CHANGELOG:
+v2.4.0 - 2026-12-22 - New Feature - Integrated Assistant Duty & Attendance: Added teacher-gated Assistant Duty card/modal (visible ONLY when logged in and IsAssistant is true) with absent-only fast P/A/L/E roster, offline localStorage sync queue, daily +10 Pet XP reward feedback (+3 Hunter XP if no Pet), and active-season-only Quests tab with optional teacher-toggled rubric evaluation.
 v2.3.5 - 2026-12-22 - Enhancement - Pet Duel Invite Scout Pill: Extended Ranger's Combat Scout pill into the Incoming Pet Duel Challenge popup showing the challenger's seasonal Pet Duel W/L, win rate %, and Pet archetype counter hint (masked by Assassin's Shadow Cloak).
 v2.3.4 - 2026-12-22 - Copy & UI Polish: Changed all guide buttons to icon-only 📖 buttons, removed teacher-approval and self-service wording, and renamed all user-facing EGS labels to Academic Grade.
 v2.3.3 - 2026-12-22 - Fix - Faster PWA Auto-Updates: Registered sw.js with { updateViaCache: 'none' }, triggered reg.update() on launch and foreground resume, added safe single reload on controllerchange (skipped during active VS/Pet Duel battles), and bypassed HTTP cache for online navigation requests in sw.js.
@@ -2588,6 +2589,426 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                 },
 
                 // --- SHADOW COMPANION (PET) SYSTEM ---
+                // --- ASSISTANT DUTY (TEACHER-ENABLED ONLY) ---
+                Assistant: {
+                    QUEUE_KEY: 'ht_offline_attendance',
+                    activeTab: 'attendance',
+                    curDate: '',
+                    curSection: '',
+                    statuses: {},
+                    notes: {},
+                    alreadySaved: false,
+                    activeQuestId: null,
+
+                    esc(s) {
+                        return App.Helpers && App.Helpers.escHtml ? App.Helpers.escHtml(String(s == null ? '' : s)) : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c]));
+                    },
+                    isAuthorized(hunter) {
+                        return Boolean(
+                            hunter &&
+                            App.state && App.state.isLoggedIn &&
+                            App.state.currentHunterId &&
+                            String(App.state.currentHunterId) === String(hunter.ID) &&
+                            App.API.getSessionToken() &&
+                            (hunter.IsAssistant === true || String(hunter.IsAssistant || '').toLowerCase() === 'true')
+                        );
+                    },
+                    getTodayStr() {
+                        const d = new Date();
+                        const y = d.getFullYear(), m = String(d.getMonth() + 1).padStart(2, '0'), da = String(d.getDate()).padStart(2, '0');
+                        return y + '-' + m + '-' + da;
+                    },
+                    getActiveTerm() {
+                        return String(((App.state.systemData && App.state.systemData.settings) || {}).egs_active_term || '1');
+                    },
+                    getPendingQueue() {
+                        try { const q = JSON.parse(localStorage.getItem(this.QUEUE_KEY) || '[]'); return Array.isArray(q) ? q : []; } catch (e) { return []; }
+                    },
+                    savePendingQueue(q) {
+                        try { localStorage.setItem(this.QUEUE_KEY, JSON.stringify(q.slice(-20))); } catch (e) {}
+                    },
+                    getSectionHunters(sec) {
+                        const list = ((App.state.systemData && App.state.systemData.hunters) || {})[sec] || [];
+                        return list.filter(h => !App.Helpers.isHunterAdmin(h));
+                    },
+                    sortRoster(list) {
+                        const getLast = (n) => { const p = String(n || '').trim().split(/\s+/); return (p.length > 1 ? p[p.length - 1] : p[0] || '').toLowerCase(); };
+                        return [...list].sort((a, b) => {
+                            const gA = String(a.Gender || 'Unknown').toLowerCase(), gB = String(b.Gender || 'Unknown').toLowerCase();
+                            if (gA !== gB) return gA < gB ? -1 : 1;
+                            const lA = getLast(a.Name), lB = getLast(b.Name);
+                            if (lA !== lB) return lA < lB ? -1 : 1;
+                            return String(a.Name || '').localeCompare(String(b.Name || ''));
+                        });
+                    },
+                    renderBanner(hunter) {
+                        if (!this.isAuthorized(hunter)) return '';
+                        const settings = (App.state.systemData && App.state.systemData.settings) || {};
+                        const reward = Number(settings.assistant_pet_xp_reward !== undefined ? settings.assistant_pet_xp_reward : 10);
+                        const hasPet = Boolean(hunter.Pet && hunter.Pet.species);
+                        const sec = this.esc(hunter.Section || hunter.Guild || '');
+                        const pending = this.getPendingQueue().length;
+                        const rewardChip = reward > 0
+                            ? (hasPet ? `+${reward} Pet XP/day` : `+3 Hunter XP/day`)
+                            : 'Active';
+                        return `
+                        <div class="mb-5 pt-4 border-t border-cyan-500/20">
+                            <div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-gradient-to-r from-cyan-950/60 via-slate-900/90 to-amber-950/30 border border-cyan-400/40 shadow-[0_0_20px_rgba(34,211,238,0.12)]">
+                                <div class="min-w-0">
+                                    <div class="flex items-center gap-1.5 flex-wrap">
+                                        <span class="text-xs font-black cinzel tracking-widest text-cyan-300">🛡️ ASSISTANT DUTY</span>
+                                        <span class="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-400/40 text-amber-200 text-[9px] font-mono">${this.esc(rewardChip)}</span>
+                                        ${pending > 0 ? `<span class="px-1.5 py-0.5 rounded bg-orange-500/20 border border-orange-400/60 text-orange-200 text-[9px] font-mono animate-pulse">⏳ ${pending} pending</span>` : ''}
+                                    </div>
+                                    <div class="text-[10px] text-gray-400 font-mono truncate mt-0.5">Section: ${sec} · Season ${this.esc(this.getActiveTerm())} · Absent-Only Roster</div>
+                                </div>
+                                <button type="button" onclick="App.Assistant.openModal('${this.esc(hunter.ID)}')" class="shrink-0 px-3 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-[10px] font-black uppercase tracking-wider shadow cursor-pointer active:scale-95 transition">Open</button>
+                            </div>
+                        </div>`;
+                    },
+                    getCurrentHunter() {
+                        const hid = App.state.currentHunterId;
+                        if (!hid || !App.state.systemData || !App.state.systemData.hunters) return null;
+                        for (const list of Object.values(App.state.systemData.hunters)) {
+                            const f = list.find(x => String(x.ID) === String(hid));
+                            if (f) return f;
+                        }
+                        return null;
+                    },
+                    async openModal(hid, tab) {
+                        const hunter = this.getCurrentHunter();
+                        if (!this.isAuthorized(hunter)) return App.UI.showToast('Assistant Duty is not enabled for your account.', true);
+                        this.curSection = hunter.Section || hunter.Guild || '';
+                        if (!this.curDate) this.curDate = this.getTodayStr();
+                        this.activeTab = tab || 'attendance';
+                        this.activeQuestId = null;
+
+                        let el = document.getElementById('assistant-duty-modal');
+                        if (!el) {
+                            el = document.createElement('div');
+                            el.id = 'assistant-duty-modal';
+                            el.className = 'fixed inset-0 z-[94] bg-black/90 backdrop-blur-md flex items-center justify-center p-2 sm:p-4';
+                            document.body.appendChild(el);
+                        }
+                        el.classList.remove('hidden');
+                        this.renderModalShell();
+                        if (this.activeTab === 'attendance') await this.loadAttendanceForDate(this.curDate);
+                    },
+                    closeModal() {
+                        const el = document.getElementById('assistant-duty-modal');
+                        if (el) el.classList.add('hidden');
+                    },
+                    switchTab(tab) {
+                        this.activeTab = tab;
+                        this.activeQuestId = null;
+                        this.renderModalShell();
+                        if (tab === 'attendance') this.loadAttendanceForDate(this.curDate);
+                    },
+                    renderModalShell() {
+                        const el = document.getElementById('assistant-duty-modal');
+                        if (!el) return;
+                        const term = this.getActiveTerm();
+                        const pending = this.getPendingQueue().length;
+                        el.innerHTML = `
+                        <div class="w-full max-w-3xl h-[94dvh] sm:h-[88dvh] bg-slate-950 border border-cyan-500/40 rounded-2xl shadow-[0_0_60px_rgba(6,182,212,0.2)] flex flex-col overflow-hidden">
+                            <div class="px-4 py-3 border-b border-slate-800 bg-slate-900/80 flex items-center justify-between gap-2 shrink-0">
+                                <div class="min-w-0">
+                                    <div class="text-[9px] text-cyan-400 font-mono uppercase tracking-[0.25em]">Assistant Duty · Season ${this.esc(term)}</div>
+                                    <div class="text-sm sm:text-base font-black text-white cinzel truncate">${this.esc(this.curSection)}</div>
+                                </div>
+                                <div class="flex items-center gap-2 shrink-0">
+                                    ${pending > 0 ? `<button type="button" onclick="App.Assistant.retryPendingQueue()" class="px-2.5 py-1.5 rounded-lg bg-amber-600/20 border border-amber-400/60 text-amber-200 text-[9px] font-black uppercase cursor-pointer">Sync (${pending})</button>` : ''}
+                                    <button type="button" onclick="App.Assistant.closeModal()" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-gray-300 text-lg leading-none cursor-pointer">&times;</button>
+                                </div>
+                            </div>
+                            <div class="flex border-b border-slate-800 bg-slate-950 shrink-0">
+                                <button type="button" onclick="App.Assistant.switchTab('attendance')" class="flex-1 py-2.5 text-[11px] font-black uppercase tracking-wider border-b-2 transition cursor-pointer ${this.activeTab === 'attendance' ? 'border-cyan-400 text-cyan-300 bg-cyan-950/20' : 'border-transparent text-gray-500 hover:text-gray-300'}">📋 Attendance</button>
+                                <button type="button" onclick="App.Assistant.switchTab('quests')" class="flex-1 py-2.5 text-[11px] font-black uppercase tracking-wider border-b-2 transition cursor-pointer ${this.activeTab === 'quests' ? 'border-cyan-400 text-cyan-300 bg-cyan-950/20' : 'border-transparent text-gray-500 hover:text-gray-300'}">⚔️ Quests (S${this.esc(term)})</button>
+                            </div>
+                            <div id="asst-modal-body" class="flex-1 overflow-y-auto p-3 sm:p-4 space-y-3"></div>
+                            <div id="asst-modal-footer" class="shrink-0"></div>
+                        </div>`;
+                        if (this.activeTab === 'quests') this.renderQuestsTab();
+                    },
+                    async loadAttendanceForDate(dateStr) {
+                        this.curDate = dateStr || this.getTodayStr();
+                        const body = document.getElementById('asst-modal-body');
+                        if (body) body.innerHTML = `<div class="py-10 text-center text-xs font-mono text-cyan-300 animate-pulse">Loading attendance for ${this.esc(this.curDate)}...</div>`;
+                        const roster = this.getSectionHunters(this.curSection);
+                        this.statuses = {};
+                        this.notes = {};
+                        this.alreadySaved = false;
+                        roster.forEach(h => { this.statuses[h.ID] = 'P'; this.notes[h.ID] = ''; });
+
+                        try {
+                            const url = `${API_URL}?op=getAttendance&hunterId=${encodeURIComponent(App.state.currentHunterId)}&sessionToken=${encodeURIComponent(App.API.getSessionToken())}&section=${encodeURIComponent(this.curSection)}&date=${encodeURIComponent(this.curDate)}&term=${encodeURIComponent(this.getActiveTerm())}&_t=${Date.now()}`;
+                            const res = await fetch(url);
+                            const data = await res.json();
+                            if (data && data.status === 'success' && Array.isArray(data.records) && data.records.length > 0) {
+                                this.alreadySaved = true;
+                                data.records.forEach(r => {
+                                    if (this.statuses[r.hunterId] !== undefined) {
+                                        this.statuses[r.hunterId] = r.status || 'P';
+                                        this.notes[r.hunterId] = r.note || '';
+                                    }
+                                });
+                            } else if (data && data.status === 'forbidden') {
+                                if (body) body.innerHTML = `<div class="p-6 text-center text-red-400 text-xs font-mono">${this.esc(data.message)}</div>`;
+                                return;
+                            }
+                        } catch (e) {
+                            // Offline: check pending queue first
+                            const match = this.getPendingQueue().find(q => q.date === this.curDate && q.section === this.curSection);
+                            if (match && Array.isArray(match.records)) {
+                                match.records.forEach(r => { this.statuses[r.hunterId] = r.status; this.notes[r.hunterId] = r.note || ''; });
+                            }
+                            if (window.App && App.UI) App.UI.showToast('Offline mode: you can still mark & queue attendance.');
+                        }
+                        this.renderAttendanceTab();
+                    },
+                    getCounts() {
+                        const c = { P: 0, A: 0, L: 0, E: 0 };
+                        Object.values(this.statuses).forEach(s => { c[s] = (c[s] || 0) + 1; });
+                        return c;
+                    },
+                    toggleAbsent(hid) {
+                        this.statuses[hid] = this.statuses[hid] === 'A' ? 'P' : 'A';
+                        this.updateRowUI(hid);
+                    },
+                    cycleStatus(hid) {
+                        const order = ['P', 'A', 'L', 'E'];
+                        const idx = order.indexOf(this.statuses[hid] || 'P');
+                        this.statuses[hid] = order[(idx + 1) % order.length];
+                        this.updateRowUI(hid);
+                    },
+                    setNote(hid, val) {
+                        this.notes[hid] = String(val || '').slice(0, 120);
+                    },
+                    updateRowUI(hid) {
+                        this.renderAttendanceTab(true);
+                    },
+                    renderAttendanceTab(keepScroll) {
+                        const body = document.getElementById('asst-modal-body');
+                        const footer = document.getElementById('asst-modal-footer');
+                        if (!body || !footer) return;
+                        const prevScroll = keepScroll ? body.scrollTop : 0;
+                        const roster = this.sortRoster(this.getSectionHunters(this.curSection));
+                        const groups = { Male: [], Female: [], Other: [] };
+                        roster.forEach(h => {
+                            const g = String(h.Gender || '').toLowerCase();
+                            if (g === 'male') groups.Male.push(h);
+                            else if (g === 'female') groups.Female.push(h);
+                            else groups.Other.push(h);
+                        });
+                        const badgeStyle = {
+                            P: 'bg-emerald-500/20 border-emerald-400/60 text-emerald-300',
+                            A: 'bg-red-600/30 border-red-400 text-red-200',
+                            L: 'bg-amber-500/25 border-amber-400 text-amber-200',
+                            E: 'bg-sky-500/25 border-sky-400 text-sky-200'
+                        };
+                        const labelMap = { P: 'PRESENT', A: 'ABSENT', L: 'LATE', E: 'EXCUSED' };
+                        const penalty = Number(((App.state.systemData && App.state.systemData.settings) || {}).attendance_absent_penalty !== undefined ? App.state.systemData.settings.attendance_absent_penalty : 5);
+                        const renderGroup = (title, arr) => {
+                            if (!arr.length) return '';
+                            return `<div class="mb-3">
+                                <div class="text-[9px] font-black uppercase tracking-[0.25em] text-slate-400 mb-1.5 px-1">${title} (${arr.length})</div>
+                                <div class="space-y-1.5">${arr.map(h => {
+                                    const st = this.statuses[h.ID] || 'P';
+                                    const rowCls = st === 'A' ? 'bg-red-950/35 border-red-500/50' : st === 'L' ? 'bg-amber-950/25 border-amber-500/40' : st === 'E' ? 'bg-sky-950/25 border-sky-500/40' : 'bg-slate-900/60 border-slate-800';
+                                    return `<div class="rounded-xl border ${rowCls} p-2.5 transition">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <button type="button" onclick="App.Assistant.toggleAbsent('${this.esc(h.ID)}')" class="flex-1 min-w-0 text-left cursor-pointer">
+                                                <div class="text-xs font-bold text-white truncate">${this.esc(h.Name)}</div>
+                                                <div class="text-[9px] text-slate-500 font-mono">${this.esc(h.Job || '')} · Tap row to toggle Absent</div>
+                                            </button>
+                                            <button type="button" onclick="App.Assistant.cycleStatus('${this.esc(h.ID)}')" class="shrink-0 px-2.5 py-1.5 rounded-lg border text-[9px] font-black tracking-wider cursor-pointer active:scale-95 ${badgeStyle[st]}" title="Cycle P / A / L / E">${labelMap[st]}</button>
+                                        </div>
+                                        ${(st === 'L' || st === 'E') ? `<input type="text" maxlength="120" value="${this.esc(this.notes[h.ID] || '')}" oninput="App.Assistant.setNote('${this.esc(h.ID)}', this.value)" placeholder="Optional note (e.g., excuse slip, traffic)..." class="mt-2 w-full bg-black/60 border border-slate-700 rounded-lg px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-cyan-400">` : ''}
+                                    </div>`;
+                                }).join('')}</div>
+                            </div>`;
+                        };
+
+                        body.innerHTML = `
+                            <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900/80 border border-slate-800 rounded-xl p-2.5">
+                                <div class="flex items-center gap-2">
+                                    <label class="text-[9px] font-black uppercase text-slate-400">Date</label>
+                                    <input type="date" max="${this.getTodayStr()}" value="${this.esc(this.curDate)}" onchange="App.Assistant.loadAttendanceForDate(this.value)" class="bg-black border border-slate-700 rounded-lg px-2 py-1 text-xs font-mono text-white outline-none focus:border-cyan-400">
+                                </div>
+                                <div class="text-[9px] font-mono text-slate-400">Everyone defaults to <b class="text-emerald-300">P</b>. Only tap absent classmates.${penalty > 0 ? ` · Absent: <b class="text-red-300">-${penalty} XP</b>` : ''}</div>
+                            </div>
+                            ${this.alreadySaved ? `<div class="px-3 py-1.5 rounded-lg bg-cyan-950/50 border border-cyan-500/40 text-cyan-200 text-[10px] font-mono">Already submitted for this date — saving will update existing records.</div>` : ''}
+                            ${roster.length === 0 ? '<div class="py-10 text-center text-xs text-slate-500 font-mono">No students found in this section.</div>' : renderGroup('Male', groups.Male) + renderGroup('Female', groups.Female) + renderGroup('Other', groups.Other)}
+                        `;
+                        if (keepScroll) body.scrollTop = prevScroll;
+
+                        const c = this.getCounts();
+                        footer.innerHTML = `
+                        <div class="px-4 py-3 border-t border-slate-800 bg-slate-900/95 flex items-center justify-between gap-3">
+                            <div class="flex items-center gap-2 text-[10px] font-mono font-bold flex-wrap">
+                                <span class="text-emerald-300">${c.P}P</span>
+                                <span class="text-red-300">${c.A}A</span>
+                                <span class="text-amber-300">${c.L}L</span>
+                                <span class="text-sky-300">${c.E}E</span>
+                            </div>
+                            <button id="asst-submit-btn" type="button" onclick="App.Assistant.submitAttendance()" class="px-4 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-[11px] font-black uppercase tracking-wider shadow cursor-pointer active:scale-95 transition">Submit Attendance</button>
+                        </div>`;
+                    },
+                    async submitAttendance() {
+                        const btn = document.getElementById('asst-submit-btn');
+                        if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+                        const roster = this.getSectionHunters(this.curSection);
+                        const records = roster.map(h => ({ hunterId: h.ID, status: this.statuses[h.ID] || 'P', note: this.notes[h.ID] || '' }));
+                        const payload = { hunterId: App.state.currentHunterId, section: this.curSection, date: this.curDate, records };
+                        try {
+                            const res = await App.API.postAction('recordAttendance', payload);
+                            if (res && res.status === 'success') {
+                                this.alreadySaved = true;
+                                // Remove any matching pending item
+                                const q = this.getPendingQueue().filter(x => !(x.date === this.curDate && x.section === this.curSection));
+                                this.savePendingQueue(q);
+                                let msg = res.message || 'Attendance saved!';
+                                if (res.reward && res.reward.granted) msg = res.reward.message || msg;
+                                App.UI.showToast(msg);
+                                await App.API.refreshData();
+                                this.renderModalShell();
+                                this.renderAttendanceTab(true);
+                                const refreshedH = App.Helpers.findHunter(App.state.currentHunterId); if (App.Profile && refreshedH) App.Profile.render(refreshedH);
+                            } else {
+                                App.UI.showToast((res && res.message) || 'Save failed.', true);
+                            }
+                        } catch (e) {
+                            // Save offline queue!
+                            const q = this.getPendingQueue().filter(x => !(x.date === this.curDate && x.section === this.curSection));
+                            q.push({ section: this.curSection, date: this.curDate, records, savedAt: new Date().toISOString() });
+                            this.savePendingQueue(q);
+                            App.UI.showToast('No internet — queued offline! Tap Sync when online.', true);
+                            this.renderModalShell();
+                            this.renderAttendanceTab(true);
+                        } finally {
+                            const b2 = document.getElementById('asst-submit-btn');
+                            if (b2) { b2.disabled = false; b2.textContent = 'Submit Attendance'; }
+                        }
+                    },
+                    async retryPendingQueue() {
+                        const q = this.getPendingQueue();
+                        if (!q.length) return;
+                        const remaining = [];
+                        let synced = 0;
+                        for (const item of q) {
+                            try {
+                                const res = await App.API.postAction('recordAttendance', { hunterId: App.state.currentHunterId, section: item.section, date: item.date, records: item.records });
+                                if (res && res.status === 'success') { synced++; if (res.reward && res.reward.granted) App.UI.showToast(res.reward.message); }
+                                else remaining.push(item);
+                            } catch (e) {
+                                remaining.push(item);
+                            }
+                        }
+                        this.savePendingQueue(remaining);
+                        App.UI.showToast(synced > 0 ? `Synced ${synced} pending attendance batch(es)!` : 'Still offline — will retry later.', synced === 0);
+                        if (synced > 0) await App.API.refreshData();
+                        this.renderModalShell();
+                        if (this.activeTab === 'attendance') this.renderAttendanceTab(true);
+                    },
+                    renderQuestsTab() {
+                        const body = document.getElementById('asst-modal-body');
+                        const footer = document.getElementById('asst-modal-footer');
+                        if (!body || !footer) return;
+                        const term = this.getActiveTerm();
+                        const settings = (App.state.systemData && App.state.systemData.settings) || {};
+                        const evalOn = String(settings.assistant_quest_eval || 'false').toLowerCase() === 'true';
+                        const allQ = (App.state.systemData && App.state.systemData.quests) || [];
+                        const activeQ = allQ.filter(q => String(q.Term || '1') === term).slice().reverse();
+                        const roster = this.getSectionHunters(this.curSection);
+
+                        if (this.activeQuestId) {
+                            const q = activeQ.find(x => String(x.ID) === String(this.activeQuestId));
+                            if (!q) { this.activeQuestId = null; return this.renderQuestsTab(); }
+                            let rubrics = q.rubrics;
+                            if (!Array.isArray(rubrics) || !rubrics.length) {
+                                try { rubrics = JSON.parse(q.Rubrics || '[]'); } catch (e) { rubrics = []; }
+                            }
+                            if (!rubrics.length) rubrics = [{ criterion: 'Tactical Execution', points: Number(q.TotalXP) || 0 }];
+                            const rep = q.Repeatable === true || String(q.Repeatable).toLowerCase() === 'true';
+                            const sorted = this.sortRoster(roster);
+                            body.innerHTML = `
+                                <div class="flex items-center justify-between gap-2 mb-2">
+                                    <button type="button" onclick="App.Assistant.activeQuestId=null;App.Assistant.renderQuestsTab()" class="px-2.5 py-1 rounded bg-slate-800 text-slate-300 text-[10px] font-bold cursor-pointer">← Back</button>
+                                    <div class="text-xs font-black text-white cinzel truncate">${this.esc(q.Title)}</div>
+                                    <span class="px-2 py-0.5 rounded bg-blue-900/50 border border-blue-500/40 text-blue-200 text-[9px] font-mono">MAX ${Number(q.TotalXP)||0}</span>
+                                </div>
+                                <div class="overflow-x-auto rounded-xl border border-slate-800">
+                                    <table class="w-full text-left border-collapse text-[11px]">
+                                        <thead class="bg-slate-900 text-slate-400 uppercase text-[9px]">
+                                            <tr><th class="p-2">Student</th>${rubrics.map(r => `<th class="p-2 text-center">${this.esc(r.criterion)} (${Number(r.points)||0})</th>`).join('')}<th class="p-2 text-center text-cyan-300">Total</th></tr>
+                                        </thead>
+                                        <tbody class="divide-y divide-slate-800/70">
+                                            ${sorted.map(h => {
+                                                const done = (h.completed_quests || []).find(cq => String(cq.quest_id) === String(q.ID));
+                                                const locked = Boolean(done && !rep);
+                                                return `<tr class="asst-q-row ${locked ? 'opacity-40' : ''}" data-tid="${this.esc(h.ID)}">
+                                                    <td class="p-2 font-bold text-white whitespace-nowrap">${this.esc(h.Name)}${locked ? ' 🔒' : ''}</td>
+                                                    ${rubrics.map(r => {
+                                                        const sv = done && done.scores ? (done.scores[r.criterion] ?? '') : '';
+                                                        return `<td class="p-2 text-center"><input type="number" min="0" max="${Number(r.points)||0}" data-crit="${this.esc(r.criterion)}" value="${this.esc(sv)}" ${locked || !evalOn ? 'disabled' : ''} oninput="const m=Number(this.max)||0;let v=Number(this.value)||0;if(v>m)this.value=m;if(v<0)this.value=0;let s=0;this.closest('tr').querySelectorAll('input').forEach(i=>s+=Number(i.value)||0);this.closest('tr').querySelector('.asst-q-sum').textContent=s;" class="w-14 bg-black border border-slate-700 rounded p-1 text-center text-white font-mono"></td>`;
+                                                    }).join('')}
+                                                    <td class="p-2 text-center font-mono font-bold text-cyan-300 asst-q-sum">${done ? (done.raw_score !== undefined ? done.raw_score : done.total_xp || 0) : 0}</td>
+                                                </tr>`;
+                                            }).join('')}
+                                        </tbody>
+                                    </table>
+                                </div>`;
+                            footer.innerHTML = evalOn
+                                ? `<div class="px-4 py-3 border-t border-slate-800 bg-slate-900/95 flex justify-end gap-2"><button type="button" onclick="App.Assistant.submitQuestEval('${this.esc(q.ID)}')" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-black uppercase tracking-wider cursor-pointer">Commit Scores</button></div>`
+                                : `<div class="px-4 py-2.5 border-t border-slate-800 bg-slate-900/80 text-center text-[10px] font-mono text-slate-400">View-only mode · Teacher can enable Quest grading in Settings.</div>`;
+                            return;
+                        }
+
+                        body.innerHTML = `
+                            <div class="flex items-center justify-between gap-2 px-1">
+                                <div class="text-[10px] font-mono text-slate-400">Showing <b class="text-cyan-300">Season ${this.esc(term)}</b> quests only (${activeQ.length})</div>
+                                <span class="px-2 py-0.5 rounded border text-[9px] font-mono ${evalOn ? 'bg-emerald-950/50 border-emerald-500/40 text-emerald-300' : 'bg-slate-800 border-slate-700 text-slate-400'}">${evalOn ? 'Grading ON' : 'View Only'}</span>
+                            </div>
+                            ${activeQ.length === 0 ? `<div class="py-10 text-center text-xs text-slate-500 font-mono">No quests posted for Season ${this.esc(term)} yet.</div>` : `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">${activeQ.map(q => {
+                                const graded = roster.filter(h => (h.completed_quests || []).some(cq => String(cq.quest_id) === String(q.ID))).length;
+                                return `<button type="button" onclick="App.Assistant.activeQuestId='${this.esc(q.ID)}';App.Assistant.renderQuestsTab()" class="text-left p-3 rounded-xl bg-slate-900/70 hover:bg-slate-800/80 border border-slate-800 hover:border-cyan-500/40 transition cursor-pointer">
+                                    <div class="flex items-center justify-between gap-2 mb-1">
+                                        <span class="px-1.5 py-0.5 rounded bg-blue-950 border border-blue-500/30 text-blue-300 text-[9px] font-mono">${this.esc(q.Category || 'SKILLS')}</span>
+                                        <span class="text-[10px] font-mono text-amber-300 font-bold">${Number(q.TotalXP)||0} XP</span>
+                                    </div>
+                                    <div class="text-xs font-bold text-white cinzel line-clamp-2">${this.esc(q.Title)}</div>
+                                    <div class="text-[9px] text-slate-400 font-mono mt-1.5">${graded} / ${roster.length} graded in ${this.esc(this.curSection)}</div>
+                                </button>`;
+                            }).join('')}</div>`}`;
+                        footer.innerHTML = '';
+                    },
+                    async submitQuestEval(questId) {
+                        const entries = [];
+                        document.querySelectorAll('.asst-q-row').forEach(tr => {
+                            if (tr.classList.contains('opacity-40')) return;
+                            const scores = {};
+                            let sum = 0;
+                            tr.querySelectorAll('input').forEach(i => { const v = Number(i.value) || 0; scores[i.dataset.crit] = v; sum += v; });
+                            if (sum > 0) entries.push({ targetId: tr.dataset.tid, scores });
+                        });
+                        if (!entries.length) return App.UI.showToast('Enter at least one score first.', true);
+                        try {
+                            const res = await App.API.postAction('assistantEvaluateQuest', { hunterId: App.state.currentHunterId, section: this.curSection, questId, entries });
+                            if (res && res.status === 'success') {
+                                App.UI.showToast(res.message || 'Scores saved!');
+                                await App.API.refreshData();
+                                this.activeQuestId = null;
+                                this.renderQuestsTab();
+                                const refreshedH = App.Helpers.findHunter(App.state.currentHunterId); if (App.Profile && refreshedH) App.Profile.render(refreshedH);
+                            } else {
+                                App.UI.showToast((res && res.message) || 'Failed to save scores.', true);
+                            }
+                        } catch (e) {
+                            App.UI.showToast(e.message || 'Connection error.', true);
+                        }
+                    }
+                },
+
                 Pet: {
                     SPECIES: [
                         { id: 'igris',  name: 'Igris',  title: 'Blood-Red Knight',  src: './stickers/igris.webp?v=1.8.10',  skillName: 'Blade of the Knight', skillDesc: 'Next VS Win (72h): +10 XP (+15 B / +20 S)', accent: '#ef4444' },
@@ -6275,6 +6696,9 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
 
                             <!-- AUTOMATED JOB SKILLS (OWN JOB ONLY) -->
                             ${App.JobSkills ? App.JobSkills.renderCard(hunter) : ''}
+
+                            <!-- ASSISTANT DUTY (TEACHER-ENABLED ONLY) -->
+                            ${App.Assistant ? App.Assistant.renderBanner(hunter) : ''}
 
                         </div>
                         </div>
