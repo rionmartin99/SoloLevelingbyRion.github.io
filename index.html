@@ -1,5 +1,6 @@
 <!--
 CHANGELOG:
+v2.5.0 - 2026-12-22 - New Feature - Certificate Accent Themes & Show-Off License Badges: Upgraded certificates with category-colored accents & badge seals, added owner-only 'Show on License (Max 3)' toggle backed by setDisplayBadges, and displayed equipped badges on both Hunter License (PNG export included) and Profile header.
 v2.4.4 - 2026-12-22 - Bug Fix - Active-Season-Only Quest Checklist: Fixed active term resolution to check both egs_active_term and current_quarter (e.g. T3 2026-2027), trimmed Term matching, filtered completed_quests by active term, and displayed the active season label without leaking older Term 1/2 quests.
 v2.4.3 - 2026-12-22 - Behavior Change - Consecutive Absence Warning: Removed Present streak reward pill/copy and replaced with escalating Consecutive Absence warning pill (shown only when absStreak > 0).
 v2.4.2 - 2026-12-22 - Safeguard - Weekend & Holiday Attendance Block: Disabled attendance submission and Gate check-in on Saturdays, Sundays, and teacher-configured holidays (attendance_holidays); shows clear No Class Today banner.
@@ -1124,6 +1125,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         <div class="text-[9px] text-gray-400 uppercase tracking-[0.2em] font-bold">Hunter License</div>
                         <div id="ht-license-name" class="text-base sm:text-lg font-extrabold uppercase tracking-tight leading-snug mt-0.5 break-words">HUNTER NAME</div>
                         <div id="ht-license-info" class="text-[10px] text-gray-400 font-mono mt-1 leading-snug break-words overflow-visible pb-0.5">JOB // GUILD</div>
+                        <div id="ht-license-badges" class="flex flex-wrap gap-1 mt-1.5"></div>
                     </div>
                     <div class="flex items-end gap-2.5 mt-2">
                         <div id="ht-license-photo-box" class="w-16 h-20 sm:w-20 sm:h-24 bg-gray-800 rounded-md overflow-hidden border border-gray-600 shrink-0">
@@ -5872,6 +5874,11 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
 
                         nameEl.textContent = hunter.Name || 'UNKNOWN HUNTER';
                         infoEl.textContent = infoLine;
+                        const badgesEl = document.getElementById('ht-license-badges');
+                        if (badgesEl) {
+                            const disp = Array.isArray(hunter.DisplayBadges) ? hunter.DisplayBadges.slice(0, 3) : [];
+                            badgesEl.innerHTML = disp.map(b => `<span style="border-color:${App.Helpers.escHtml(b.color||'#d97706')}88;background:${App.Helpers.escHtml(b.color||'#d97706')}26;color:#f8fafc" class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full border text-[7.5px] font-black font-mono uppercase tracking-wider leading-none">${App.Helpers.escHtml(b.icon||'🏅')} ${App.Helpers.escHtml(b.label||'')}</span>`).join('');
+                        }
                         idEl.textContent = hunter.ID;
                         rankEl.textContent = rank;
                         rankEl.className = `text-4xl font-black cinzel leading-none rank-${rank.toLowerCase()}`;
@@ -6867,6 +6874,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                             <div class="flex flex-wrap items-center gap-2 md:gap-4 mb-6 md:mb-10">
                                 <span class="bg-blue-900/30 text-blue-200 px-4 py-1.5 rounded-sm text-xs md:text-sm font-bold border border-blue-500/50 tracking-wider shadow-[0_0_10px_rgba(37,99,235,0.2)]">${hunter.Guild}</span>
                                 <span class="text-xl md:text-2xl text-gray-400 font-mono uppercase tracking-widest border-l border-gray-700 pl-4">${hunter.Job}${App.JobSkills ? App.JobSkills.renderJobBadgeHtml(hunter) : ''}</span>
+                                ${(Array.isArray(hunter.DisplayBadges) && hunter.DisplayBadges.length > 0) ? `<div class="w-full flex flex-wrap gap-1.5 mt-1">${hunter.DisplayBadges.slice(0, 3).map(b => `<span style="border-color:${App.Helpers.escHtml(b.color||'#d97706')}aa;background:${App.Helpers.escHtml(b.color||'#d97706')}22;color:#f8fafc" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[10px] font-black font-mono uppercase tracking-wider shadow">${App.Helpers.escHtml(b.icon||'🏅')} ${App.Helpers.escHtml(b.label||'')}</span>`).join('')}</div>` : ''}
                             </div>
                             <div class="space-y-6 md:space-y-8">
                                 <div>
@@ -7357,22 +7365,69 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         `;
                     },
 
+                    getCertBadgeMeta(c) {
+                        if (c && c.badge && c.badge.label) return c.badge;
+                        const t = String((c && c.title) || '');
+                        if (t.includes('#1 Supreme Hunter')) return { icon: '👑', label: '#1 SUPREME', color: '#d97706' };
+                        if (t.includes('Shadow Arena Champion')) { const m = t.match(/#?([123])/); return { icon: '🐾', label: 'DUEL #' + (m ? m[1] : '1'), color: '#7c3aed' }; }
+                        if (t.includes('Seasonal Arena Rank')) { const m = t.match(/Rank\s*(\d+)/i); return { icon: '⚔️', label: 'ARENA #' + (m ? m[1] : '1'), color: '#dc2626' }; }
+                        if (t.includes('Perfect Attendance')) return { icon: '✅', label: '100% ATT', color: '#059669' };
+                        if (t.includes('Dedicated Section Assistant')) return { icon: '🛡️', label: 'ASST', color: '#0891b2' };
+                        if (t.includes('Most Improved')) return { icon: '📈', label: 'IMPROVED', color: '#0d9488' };
+                        if (t.includes('Best Overall')) return { icon: '🏆', label: 'BEST', color: '#b45309' };
+                        if (t.includes('Power Vanguard')) return { icon: '🛡️', label: 'VANGUARD', color: '#0284c7' };
+                        if (t.includes('Elite Ranker')) return { icon: '⭐', label: 'RANKER', color: '#3b82f6' };
+                        if (t.includes('Top Rank Experience')) return { icon: '⚡', label: 'TOP XP', color: '#2563eb' };
+                        if (t.includes('Global Elite Rating')) return { icon: '🎓', label: 'ELITE', color: '#4f46e5' };
+                        return { icon: '🏅', label: t.slice(0, 12).toUpperCase() || 'HONOR', color: '#d97706' };
+                    },
+
+                    async toggleCertBadgeOnLicense(hunterId, certId) {
+                        const hunter = App.Helpers.findHunter(hunterId);
+                        if (!hunter) return;
+                        const cur = Array.isArray(hunter.DisplayBadges) ? hunter.DisplayBadges.map(b => String(b.certId)) : [];
+                        const idx = cur.indexOf(String(certId));
+                        if (idx >= 0) cur.splice(idx, 1);
+                        else {
+                            if (cur.length >= 3) return App.UI.showToast('Max 3 badges on your License! Unequip one first.', true);
+                            cur.push(String(certId));
+                        }
+                        try {
+                            const res = await App.API.postAction('setDisplayBadges', { hunterId, certIds: cur });
+                            if (res && res.status === 'success') {
+                                hunter.DisplayBadges = res.displayBadges || [];
+                                App.UI.showToast(res.message || 'License badges updated!');
+                                App.Profile.render(hunter);
+                            } else {
+                                App.UI.showToast((res && res.message) || 'Could not update badges.', true);
+                            }
+                        } catch (e) {
+                            App.UI.showToast(e.message || 'Connection error.', true);
+                        }
+                    },
+
                     renderCertificatesHTML(hunter) {
                         if (!hunter.Certificates || hunter.Certificates.length === 0) return '';
-                        return hunter.Certificates.map(c => `
+                        const isOwner = Boolean(App.state.isLoggedIn && App.state.currentHunterId && String(App.state.currentHunterId) === String(hunter.ID) && App.API.getSessionToken());
+                        const equippedIds = new Set((Array.isArray(hunter.DisplayBadges) ? hunter.DisplayBadges : []).map(b => String(b.certId)));
+                        return hunter.Certificates.map(c => {
+                            const bm = App.Profile.getCertBadgeMeta(c);
+                            const eq = equippedIds.has(String(c.id));
+                            return `
                             <div class="mb-10 relative group pt-4" id="cert-container-${c.id}">
-                                <div id="cert-${c.id}" class="bg-gradient-to-br from-white via-gray-50 to-gray-100 border-4 border-yellow-600/60 p-8 pt-12 pb-24 rounded-sm shadow-[0_0_40px_rgba(0,0,0,0.1)] text-center relative flex flex-col items-center justify-between" style="width: 100%; max-width: 800px; margin: 0 auto; min-width: 320px; min-height: 540px;">
+                                <div id="cert-${c.id}" class="bg-gradient-to-br from-white via-gray-50 to-gray-100 border-4 p-8 pt-12 pb-24 rounded-sm shadow-[0_0_40px_rgba(0,0,0,0.1)] text-center relative flex flex-col items-center justify-between" style="width: 100%; max-width: 800px; margin: 0 auto; min-width: 320px; min-height: 540px; border-color: ${bm.color};">
                                     <div class="absolute inset-2 border-2 border-yellow-500/30 rounded-sm pointer-events-none"></div>
                                     
                                     <div class="w-full mb-6">
                                         <div class="mb-8 flex justify-center items-center gap-4">
                                             <div class="h-[1px] w-12 md:w-24 bg-gradient-to-r from-transparent to-yellow-600"></div>
-                                            <h3 class="text-yellow-600 font-bold tracking-[0.3em] uppercase text-[10px] md:text-sm drop-shadow-sm">CERTIFICATE OF RECOGNITION</h3>
+                                            <h3 style="color:${bm.color}" class="font-bold tracking-[0.3em] uppercase text-[10px] md:text-sm drop-shadow-sm">${App.Helpers.escHtml(bm.icon)} CERTIFICATE OF RECOGNITION</h3>
                                             <div class="h-[1px] w-12 md:w-24 bg-gradient-to-l from-transparent to-yellow-600"></div>
                                         </div>
                                         
                                         <h2 class="cinzel text-3xl md:text-5xl font-black text-gray-900 mb-6 tracking-wide drop-shadow-sm pb-4">${c.title}</h2>
                                         
+                                        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-[10px] font-black font-mono uppercase tracking-wider mb-4" style="border-color:${bm.color};color:${bm.color};background:${bm.color}14">${App.Helpers.escHtml(bm.icon)} BADGE: ${App.Helpers.escHtml(bm.label)}</div>
                                         <div class="text-gray-500 font-mono text-[10px] md:text-xs uppercase tracking-widest mb-2">Awarded To</div>
                                         <h1 class="cinzel text-4xl md:text-6xl text-yellow-500 font-black tracking-tighter drop-shadow-lg [text-shadow:0_2px_4px_rgba(0,0,0,0.4)] mb-8 md:mb-10 mt-2 leading-tight">${hunter.Name.toUpperCase()}</h1>
                                         
@@ -7397,6 +7452,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                                 </div>
                                 
                                 <div class="mt-4 flex justify-center gap-4 transition-opacity md:opacity-0 group-hover:opacity-100 pb-12">
+                                    ${isOwner ? `<button type="button" onclick="App.Profile.toggleCertBadgeOnLicense('${hunter.ID}', '${c.id}')" class="${eq ? 'bg-emerald-600 hover:bg-emerald-500 text-white' : 'bg-gray-800 hover:bg-gray-700 text-cyan-200 border border-cyan-500/40'} font-bold py-2 px-4 rounded text-xs uppercase tracking-widest transition-colors cursor-pointer">${eq ? '✅ On License' : '📌 Show on License'}</button>` : ''}
                                     <button onclick="App.Profile.downloadCertificate('${c.id}', '${hunter.Name.replace(/[^a-zA-Z0-9]/g, '_')}')" class="bg-blue-600 hover:bg-blue-500 text-white font-bold py-2 px-6 rounded text-xs uppercase tracking-widest transition-colors flex items-center gap-2">
                                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
                                         Download Certificate
@@ -7406,8 +7462,8 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                                         Delete
                                     </button>
                                 </div>
-                            </div>
-                        `).join('');
+                            </div>`;
+                        }).join('');
                     },
 
                     downloadCertificate(certId, hunterName) {
