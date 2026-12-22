@@ -1,5 +1,6 @@
 <!--
 CHANGELOG:
+v2.2.2 - 2026-12-22 - EGS Parity & Sync Update: Aligned getCategoryStats with DEFAULT.xlsx EGS 30/30/40 exam sub-weights and marked incomplete Final Grades as 'In Progress' until all 3 terms are graded.
 v2.2.1 - 2026-12-22 - Update - Active-Season-Only VS & Pet Duel Leaderboards: Removed the Global tab from VS Mode Combat Rankings and removed archived-term fallback from Pet Duel Rankings so both leaderboards strictly display only the active season.
 v2.2.0 - 2026-12-22 - Feature & UX Update - Seasonal VS Mode Rankings & Full Seasonal Pet Duel Leaderboards: Added active Term/Season label and 🐾 Pet Duels tab inside VS Mode Combat Rankings (showing Seasonal VS tab whenever seasonal combat data exists), removed the Top-20 cap so all seasonal ranked Pet Duelists appear, enabled the Leaderboards tab automatically when seasonal Pet Duels exist, and supported archived-term duel stats.
 v2.1.9 - 2026-12-21 - UX Polish - Smooth Animated Pet Duel Clash & K.O. Transition: Added step-by-step turn clash playback with lunge/shake/guard/dodge animations, floating damage/CRIT/SHIELDED/MISS popups, smooth trailing ghost HP bars, live clash banner, and dramatic K.O. drop transition before showing the Turn-by-Turn Battle Log and results screen (with Skip button).
@@ -7288,14 +7289,30 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         const t2 = this.computeHunterTermEgs(hunter, section, '2', this.resolveEgsSlotQuests(section, '2')).termGrade;
                         const t3 = this.computeHunterTermEgs(hunter, section, '3', this.resolveEgsSlotQuests(section, '3')).termGrade;
                         const hasAny = (t1 !== null || t2 !== null || t3 !== null);
+                        const hasAll = (t1 !== null && t2 !== null && t3 !== null);
                         const finalGrade = hasAny ? this.egsRound2(((t1 || 0) + (t2 || 0) + (t3 || 0)) / 3) : null;
                         const descriptor = finalGrade !== null ? this.getEgsDescriptor(finalGrade) : null;
-                        const remark = finalGrade !== null ? (finalGrade >= 75 ? 'Passed' : 'Failed') : '';
+                        const remark = hasAll ? (finalGrade >= 75 ? 'Passed' : 'Failed') : (hasAny ? 'In Progress' : '');
                         return { term1: t1, term2: t2, term3: t3, finalGrade, descriptor, remark };
                     },
 
                     // --- ANALYTICS FUNCTIONS (Hunter Education Initiative) ---
                     getCategoryStats(hunter, term = null) {
+                        const section = hunter.Guild || hunter.Section || '';
+                        const targetTerm = (term === '1' || term === '2' || term === '3')
+                            ? term
+                            : String(this.getEgsConfig().activeTerm || '1');
+                        if (section) {
+                            const slotQuests = this.resolveEgsSlotQuests(section, targetTerm);
+                            const egs = this.computeHunterTermEgs(hunter, section, targetTerm, slotQuests);
+                            if (egs.wwPS !== null || egs.ptPS !== null || egs.exPS !== null) {
+                                return {
+                                    knowledge: egs.wwPS !== null ? egs.wwPS : 0,
+                                    skills: egs.ptPS !== null ? egs.ptPS : 0,
+                                    wisdom: egs.exPS !== null ? egs.exPS : 0
+                                };
+                            }
+                        }
                         const completedQuests = (term === '1' || term === '2' || term === '3')
                             ? this.getHunterQuestsForTerm(hunter, term)
                             : (hunter.CompletedQuests || []);
