@@ -1,5 +1,6 @@
 <!--
 CHANGELOG:
+v2.5.8 - 2026-12-23 - UX Polish - Submit Loading Feedback: Added spinning SVG loader, disabled lock, and status text on both Attendance Submit and Quest Commit Scores buttons inside Assistant Duty.
 v2.5.7 - 2026-12-23 - UI Polish - Fixed literal section template string in empty Attendance message and disabled Submit button when roster is empty.
 v2.5.6 - 2026-12-23 - Fix - Ongoing Repeatable Quests Visible: Shows active-season quests PLUS ongoing Repeatable quests (labeled ♾️ Ongoing) inside both Assistant Duty Quests and the Season Quest Checklist, while keeping past one-time quests hidden.
 v2.5.5 - 2026-12-23 - Reliability Polish - Error Guard, Version Tag & JobSkills Term Sync: Added try/catch error display inside App.Assistant.renderAttendanceTab (so a blank screen can never happen silently), clarified empty message when a section only contains Admin accounts (e.g., Ah-Jin), added compact v2.5.5 tag in Assistant Duty header, and synced App.JobSkills.getActiveTerm() with current_quarter.
@@ -2934,7 +2935,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         <div class="w-full max-w-3xl h-[94dvh] sm:h-[88dvh] bg-slate-950 border border-cyan-500/40 rounded-2xl shadow-[0_0_60px_rgba(6,182,212,0.2)] flex flex-col overflow-hidden">
                             <div class="px-4 py-3 border-b border-slate-800 bg-slate-900/80 flex items-center justify-between gap-2 shrink-0">
                                 <div class="min-w-0">
-                                    <div class="text-[9px] text-cyan-400 font-mono uppercase tracking-[0.25em]">Assistant Duty · Season ${this.esc(term)} <span class="opacity-50">· v2.5.7</span></div>
+                                    <div class="text-[9px] text-cyan-400 font-mono uppercase tracking-[0.25em]">Assistant Duty · Season ${this.esc(term)} <span class="opacity-50">· v2.5.8</span></div>
                                     <div class="text-sm sm:text-base font-black text-white cinzel truncate">${this.esc(this.curSection)}</div>
                                 </div>
                                 <div class="flex items-center gap-2 shrink-0">
@@ -3120,7 +3121,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         const closed = this.getDateClosedReason(this.curDate);
                         if (closed) return App.UI.showToast(closed === 'weekend' ? 'Attendance is closed on weekends.' : 'Attendance is closed on holidays.', true);
                         const btn = document.getElementById('asst-submit-btn');
-                        if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+                        if (btn) { if (btn.dataset.busy === '1') return; btn.dataset.busy = '1'; btn.disabled = true; btn.classList.add('opacity-80', 'cursor-wait'); btn.innerHTML = '<svg class="animate-spin inline-block w-3.5 h-3.5 mr-1.5 -mt-0.5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path></svg>Submitting...'; }
                         const roster = this.getSectionHunters(this.curSection);
                         const records = roster.map(h => ({ hunterId: h.ID, status: this.statuses[h.ID] || 'P', note: this.notes[h.ID] || '' }));
                         const payload = { hunterId: App.state.currentHunterId, section: this.curSection, date: this.curDate, records };
@@ -3153,7 +3154,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                             this.renderAttendanceTab(true);
                         } finally {
                             const b2 = document.getElementById('asst-submit-btn');
-                            if (b2) { b2.disabled = false; b2.textContent = 'Submit Attendance'; }
+                            if (b2) { b2.dataset.busy = '0'; b2.disabled = false; b2.classList.remove('opacity-80', 'cursor-wait'); b2.textContent = 'Submit Attendance'; }
                         }
                     },
                     async retryPendingQueue() {
@@ -3225,7 +3226,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                                     </table>
                                 </div>`;
                             footer.innerHTML = evalOn
-                                ? `<div class="px-4 py-3 border-t border-slate-800 bg-slate-900/95 flex justify-end gap-2"><button type="button" onclick="App.Assistant.submitQuestEval('${this.esc(q.ID)}')" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-black uppercase tracking-wider cursor-pointer">Commit Scores</button></div>`
+                                ? `<div class="px-4 py-3 border-t border-slate-800 bg-slate-900/95 flex justify-end gap-2"><button id="asst-quest-submit-btn" type="button" onclick="App.Assistant.submitQuestEval('${this.esc(q.ID)}')" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-black uppercase tracking-wider cursor-pointer transition inline-flex items-center justify-center">Commit Scores</button></div>`
                                 : `<div class="px-4 py-2.5 border-t border-slate-800 bg-slate-900/80 text-center text-[10px] font-mono text-slate-400">View-only mode · Teacher can enable Quest grading in Settings.</div>`;
                             return;
                         }
@@ -3258,6 +3259,13 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                             if (sum > 0) entries.push({ targetId: tr.dataset.tid, scores });
                         });
                         if (!entries.length) return App.UI.showToast('Enter at least one score first.', true);
+                        const btn = document.getElementById('asst-quest-submit-btn');
+                        if (btn) {
+                            if (btn.dataset.busy === '1') return;
+                            btn.dataset.busy = '1'; btn.disabled = true;
+                            btn.classList.add('opacity-80', 'cursor-wait');
+                            btn.innerHTML = '<svg class="animate-spin inline-block w-3.5 h-3.5 mr-1.5 -mt-0.5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path></svg>Committing...';
+                        }
                         try {
                             const res = await App.API.postAction('assistantEvaluateQuest', { hunterId: App.state.currentHunterId, section: this.curSection, questId, entries });
                             if (res && res.status === 'success') {
@@ -3271,6 +3279,9 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                             }
                         } catch (e) {
                             App.UI.showToast(e.message || 'Connection error.', true);
+                        } finally {
+                            const b2 = document.getElementById('asst-quest-submit-btn');
+                            if (b2) { b2.dataset.busy = '0'; b2.disabled = false; b2.classList.remove('opacity-80', 'cursor-wait'); b2.textContent = 'Commit Scores'; }
                         }
                     }
                 },
