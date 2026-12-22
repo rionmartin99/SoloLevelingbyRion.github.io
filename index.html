@@ -1,5 +1,6 @@
 <!--
 CHANGELOG:
+v2.2.0 - 2026-12-22 - Feature & UX Update - Seasonal VS Mode Rankings & Full Seasonal Pet Duel Leaderboards: Added active Term/Season label and 🐾 Pet Duels tab inside VS Mode Combat Rankings (showing Seasonal VS tab whenever seasonal combat data exists), removed the Top-20 cap so all seasonal ranked Pet Duelists appear, enabled the Leaderboards tab automatically when seasonal Pet Duels exist, and supported archived-term duel stats.
 v2.1.9 - 2026-12-21 - UX Polish - Smooth Animated Pet Duel Clash & K.O. Transition: Added step-by-step turn clash playback with lunge/shake/guard/dodge animations, floating damage/CRIT/SHIELDED/MISS popups, smooth trailing ghost HP bars, live clash banner, and dramatic K.O. drop transition before showing the Turn-by-Turn Battle Log and results screen (with Skip button).
 v2.1.8 - 2026-12-21 - Balance & UX Update - Rematch Loading Spinner, Rebalanced Move/Guidebook Text & E/D-Rank Shield Note: Added animated spinner + disabled buttons while requesting a rematch, synced Guidebook/Timing Ring labels with the v2.1.8 balance tuning, and added an inline hint when facing E/D-Rank opponents regarding Shields.
 v2.1.7 - 2026-12-21 - New Feature - Post-Duel Turn-by-Turn Log, Rematch Button & Shield Pill Feedback: Added full chronological Turn-by-Turn battle review and instant Rematch button on the Duel results screen, plus clearer visual feedback when Shadow Shield is armed.
@@ -4145,6 +4146,41 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         return badge;
                     },
 
+                    getSeasonalDuelStats(pet, targetTerm) {
+                        if (!pet || !pet.species) return null;
+                        const activeTerm = String((App.Helpers.getEgsConfig && App.Helpers.getEgsConfig().activeTerm) || '1');
+                        const tStr = String(targetTerm || activeTerm);
+                        if (tStr !== activeTerm && pet.duelArchive && pet.duelArchive[tStr]) {
+                            const ar = pet.duelArchive[tStr];
+                            return {
+                                wins: Number(ar.wins) || 0,
+                                losses: Number(ar.losses) || 0,
+                                pts: Number(ar.pts) || 0,
+                                streak: 0
+                            };
+                        }
+                        if (tStr !== activeTerm) return { wins: 0, losses: 0, pts: 0, streak: 0 };
+                        return {
+                            wins: Number(pet.seasonDuelWins) || 0,
+                            losses: Number(pet.seasonDuelLosses) || 0,
+                            pts: Number(pet.seasonDuelPts) || 0,
+                            streak: Number(pet.seasonDuelStreak) || 0
+                        };
+                    },
+
+                    hasSeasonalDuels(targetTerm) {
+                        const huntersObj = (App.state.systemData && App.state.systemData.hunters) || {};
+                        for (const hunters of Object.values(huntersObj)) {
+                            if (!Array.isArray(hunters)) continue;
+                            for (const h of hunters) {
+                                if (App.Helpers.isHunterAdmin(h)) continue;
+                                const st = this.getSeasonalDuelStats(h.Pet, targetTerm);
+                                if (st && (st.wins > 0 || st.losses > 0 || st.pts > 0)) return true;
+                            }
+                        }
+                        return false;
+                    },
+
                     renderLeaderboardHtml(currentHunterId, targetTerm) {
                         const list = [];
                         Object.entries(App.state.systemData.hunters || {}).forEach(([guild, hunters]) => {
@@ -4152,16 +4188,13 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                             hunters.forEach(h => {
                                 if (App.Helpers.isHunterAdmin(h)) return;
                                 const p = h.Pet;
-                                if (!p || !p.species) return;
-                                const wins = Number(p.seasonDuelWins) || 0;
-                                const losses = Number(p.seasonDuelLosses) || 0;
-                                const pts = Number(p.seasonDuelPts) || 0;
-                                if (wins === 0 && losses === 0 && pts === 0) return;
-                                list.push({ h, p, guild, wins, losses, pts, streak: Number(p.seasonDuelStreak) || 0 });
+                                const st = this.getSeasonalDuelStats(p, targetTerm);
+                                if (!st || (st.wins === 0 && st.losses === 0 && st.pts === 0)) return;
+                                list.push({ h, p, guild, wins: st.wins, losses: st.losses, pts: st.pts, streak: st.streak });
                             });
                         });
                         list.sort((a, b) => b.pts - a.pts || b.wins - a.wins);
-                        const rows = list.slice(0, 20).map((item, i) => {
+                        const rows = list.map((item, i) => {
                             const sp = App.Pet.getSpecies(item.p.species);
                             const info = App.Pet.getRankInfo(item.p.xp);
                             const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : (i + 1);
@@ -4185,7 +4218,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                             <div class="flex items-center gap-3 mb-4 border-b border-gray-800 pb-2">
                                 <div class="w-2 h-2 bg-fuchsia-500 rotate-45"></div>
                                 <h3 class="cinzel text-lg font-black text-white tracking-widest">PET DUEL RANKINGS</h3>
-                                <span class="text-[8px] text-fuchsia-400 font-mono ml-auto uppercase">TERM ${targetTerm}</span>
+                                <span class="text-[8px] text-fuchsia-400 font-mono ml-auto uppercase">TERM ${targetTerm} · ${list.length} DUELIST${list.length === 1 ? '' : 'S'}</span>
                             </div>
                             ${rows || '<div class="text-gray-500 text-center italic py-12 bg-gray-900/20 border border-gray-800 rounded-lg text-xs">No Ranked Pet Duels recorded this term yet.</div>'}
                         `;
@@ -5593,7 +5626,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
 
                         // Pre-compute tab-dependent classes
                         const hasCerts = (hunter.Certificates && hunter.Certificates.length > 0);
-                        const showLeaderboard = App.Helpers.shouldShowLeaderboard();
+                        const showLeaderboard = App.Helpers.shouldShowLeaderboardTab();
                         if (!['stats', 'quests', 'leaderboard', 'egs', 'recognitions'].includes(App.state.activeTab) || (App.state.activeTab === 'recognitions' && !hasCerts) || (App.state.activeTab === 'leaderboard' && !showLeaderboard)) {
                             App.state.activeTab = 'stats';
                         }
@@ -5905,8 +5938,10 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                     },
 
                     renderSeasonalLeaderboard() {
-                        if (!App.Helpers.shouldShowLeaderboard()) return '';
+                        const showVanguard = App.Helpers.shouldShowLeaderboard();
                         const targetTerm = App.Helpers.getLeaderboardTerm();
+                        const showPets = Boolean(App.PetDuel && App.PetDuel.hasSeasonalDuels(targetTerm));
+                        if (!showVanguard && !showPets) return '';
                         const otherTermExists = App.Helpers.hasUnarchivedOtherTermData(targetTerm);
                         const allHunters = Object.values(App.state.systemData.hunters).flat().filter(h => !App.Helpers.isHunterAdmin(h));
                         if (!allHunters || allHunters.length === 0) return '<div class="text-gray-500 text-center italic py-20">Database synchronization required...</div>';
@@ -5960,10 +5995,10 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                             ? sortedHunters.map((h, i) => createLeaderboardRow(h, i+1)).join('')
                             : '<div class="text-gray-500 text-center italic py-20 bg-gray-900/20 border border-gray-750 rounded-lg">No seasonal data available. Rankings will populate once hunters earn XP.</div>';
 
-                        const lbMode = App.state.lbMode || 'vanguard';
+                        const lbMode = !showVanguard ? 'pet_duels' : (App.state.lbMode || 'vanguard');
                         const lbToggleHtml = `
                             <div class="flex gap-2 mb-4">
-                                <button type="button" onclick="App.state.lbMode='vanguard'; App.Profile.render(App.Helpers.findHunter(App.state.currentHunterId))" class="flex-1 py-2 rounded text-[10px] font-black uppercase tracking-widest border transition-all ${lbMode === 'vanguard' ? 'bg-blue-600/30 border-blue-400 text-blue-200' : 'bg-gray-900 border-gray-700 text-gray-400 hover:text-white'}">Seasonal Vanguard</button>
+                                ${showVanguard ? `<button type="button" onclick="App.state.lbMode='vanguard'; App.Profile.render(App.Helpers.findHunter(App.state.currentHunterId))" class="flex-1 py-2 rounded text-[10px] font-black uppercase tracking-widest border transition-all ${lbMode === 'vanguard' ? 'bg-blue-600/30 border-blue-400 text-blue-200' : 'bg-gray-900 border-gray-700 text-gray-400 hover:text-white'}">Seasonal Vanguard</button>` : ''}
                                 <button type="button" onclick="App.state.lbMode='pet_duels'; App.Profile.render(App.Helpers.findHunter(App.state.currentHunterId))" class="flex-1 py-2 rounded text-[10px] font-black uppercase tracking-widest border transition-all ${lbMode === 'pet_duels' ? 'bg-fuchsia-600/30 border-fuchsia-400 text-fuchsia-200' : 'bg-gray-900 border-gray-700 text-gray-400 hover:text-white'}">🐾 Pet Duel Rankings</button>
                             </div>`;
                         if (lbMode === 'pet_duels' && App.PetDuel) {
@@ -5989,7 +6024,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                     },
 
                     switchTab(tabName) {
-                        if (tabName === 'leaderboard' && !App.Helpers.shouldShowLeaderboard()) {
+                        if (tabName === 'leaderboard' && !App.Helpers.shouldShowLeaderboardTab()) {
                             tabName = 'stats';
                         }
                         App.state.activeTab = tabName;
@@ -6026,7 +6061,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
 
                     syncLeaderboardVisibility() {
                         if (!App.els.status || App.els.status.classList.contains('hidden') || !App.state.currentHunterId) return;
-                        const show = App.Helpers.shouldShowLeaderboard();
+                        const show = App.Helpers.shouldShowLeaderboardTab();
                         const btn = document.getElementById('btn-leaderboard');
                         const view = document.getElementById('view-leaderboard');
 
@@ -6498,24 +6533,34 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                     },
 
                     showLeaderboard(type = 'seasonal') {
-                        const showSeasonalLeaderboard = App.Helpers.shouldShowLeaderboard();
-                        if (!showSeasonalLeaderboard && type === 'seasonal') {
-                            type = 'global';
-                        }
+                        const targetTerm = App.Helpers.getLeaderboardTerm();
+                        const qSetting = (App.state.systemData && App.state.systemData.settings && App.state.systemData.settings.current_quarter) || '';
+                        const seasonLbl = qSetting ? String(qSetting).toUpperCase() : `TERM ${targetTerm}`;
+                        const showVanguardSeasonal = App.Helpers.shouldShowLeaderboard();
                         const allHunters = [];
+                        let hasSeasonalVs = false;
                         if (App.state.systemData.hunters) {
                             for (const [guild, list] of Object.entries(App.state.systemData.hunters)) {
                                 if (!Array.isArray(list)) continue;
                                 list.forEach(h => {
                                     if (App.Helpers.isHunterAdmin(h)) return;
-                                    const won = type === 'seasonal' ? (Number(h.SeasonAPWon) || 0) : (Number(h.TotalAPWon) || 0);
+                                    const sWon = Number(h.SeasonAPWon) || 0;
+                                    if (sWon > 0) hasSeasonalVs = true;
+                                    const won = type === 'seasonal' ? sWon : (Number(h.TotalAPWon) || 0);
                                     allHunters.push({ ...h, Guild: guild, _won: won });
                                 });
                             }
                         }
+                        const showSeasonalTab = showVanguardSeasonal || hasSeasonalVs;
+                        const hasSeasonalPet = Boolean(App.PetDuel && App.PetDuel.hasSeasonalDuels(targetTerm));
+                        if (type === 'seasonal' && !showSeasonalTab) {
+                            type = hasSeasonalPet ? 'pet_duels' : 'global';
+                        }
+                        const isPetTab = type === 'pet_duels';
                         const filteredHunters = allHunters.filter(h => h._won > 0);
                         filteredHunters.sort((a, b) => b._won - a._won);
                         const top10 = filteredHunters.slice(0, 10);
+                        const selfId = App.state.currentHunterId || localStorage.getItem('hunter_id') || '';
 
                         const ui = App.els.vsInterface;
                         ui.innerHTML = `
@@ -6523,39 +6568,47 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                     <button onclick="App.VS.renderSetup()" class="absolute top-[calc(env(safe-area-inset-top,0px)+16px)] right-3 md:top-6 md:right-6 z-50 bg-gray-900 text-gray-400 hover:text-white hover:bg-red-900 border border-gray-700 hover:border-red-500 font-bold p-2 md:p-3 rounded-full shadow-lg transition-all">
                         <svg class="w-4 h-4 md:w-6 md:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
                     </button>
-                    <h1 class="text-3xl md:text-5xl font-black text-yellow-500 cinzel text-center mb-4 md:mb-8 drop-shadow-lg shrink-0">COMBAT RANKINGS</h1>
+                    <h1 class="text-3xl md:text-5xl font-black text-yellow-500 cinzel text-center mb-1 md:mb-2 drop-shadow-lg shrink-0">COMBAT RANKINGS</h1>
+                    <div class="text-center font-mono text-[10px] md:text-xs uppercase tracking-[0.25em] ${isPetTab ? 'text-fuchsia-400' : (type === 'seasonal' ? 'text-yellow-300/80' : 'text-gray-400')} mb-4 md:mb-6 shrink-0">${type === 'global' ? 'ALL-TIME VS ARENA' : `${App.Helpers.escHtml(seasonLbl)} · TERM ${targetTerm}`}</div>
                     
                     <!-- Tabs -->
-                    <div class="flex justify-center gap-4 mb-6 shrink-0">
-                        ${showSeasonalLeaderboard ? `<button onclick="App.VS.showLeaderboard('seasonal')" class="px-6 py-2 rounded-full font-bold cinzel transition-all ${type === 'seasonal' ? 'bg-yellow-600 text-white shadow-[0_0_15px_rgba(202,138,4,0.5)]' : 'bg-gray-900 text-gray-500 border border-gray-800 hover:border-yellow-900'}">SEASONAL</button>` : ''}
-                        <button onclick="App.VS.showLeaderboard('global')" class="px-6 py-2 rounded-full font-bold cinzel transition-all ${type === 'global' ? 'bg-yellow-600 text-white shadow-[0_0_15px_rgba(202,138,4,0.5)]' : 'bg-gray-900 text-gray-500 border border-gray-800 hover:border-yellow-900'}">GLOBAL</button>
+                    <div class="flex flex-wrap justify-center gap-2 md:gap-4 mb-5 shrink-0">
+                        ${showSeasonalTab ? `<button onclick="App.VS.showLeaderboard('seasonal')" class="px-4 md:px-6 py-2 rounded-full font-bold cinzel text-xs md:text-sm transition-all ${type === 'seasonal' ? 'bg-yellow-600 text-white shadow-[0_0_15px_rgba(202,138,4,0.5)]' : 'bg-gray-900 text-gray-500 border border-gray-800 hover:border-yellow-900'}">SEASONAL</button>` : ''}
+                        <button onclick="App.VS.showLeaderboard('global')" class="px-4 md:px-6 py-2 rounded-full font-bold cinzel text-xs md:text-sm transition-all ${type === 'global' ? 'bg-yellow-600 text-white shadow-[0_0_15px_rgba(202,138,4,0.5)]' : 'bg-gray-900 text-gray-500 border border-gray-800 hover:border-yellow-900'}">GLOBAL</button>
+                        <button onclick="App.VS.showLeaderboard('pet_duels')" class="px-4 md:px-6 py-2 rounded-full font-bold cinzel text-xs md:text-sm transition-all ${isPetTab ? 'bg-fuchsia-600 text-white shadow-[0_0_15px_rgba(192,38,211,0.5)]' : 'bg-gray-900 text-gray-500 border border-gray-800 hover:border-fuchsia-900'}">🐾 PET DUELS</button>
                     </div>
 
-                    <div class="bg-gray-900/90 border border-yellow-900/50 rounded-xl overflow-hidden shadow-2xl flex-grow overflow-y-auto custom-scroll w-full max-w-4xl mx-auto">
-                        <table class="w-full text-left">
-                            <thead class="bg-black/50 text-yellow-600 uppercase text-[10px] md:text-xs font-bold tracking-wider sticky top-0 backdrop-blur-sm z-10">
-                                <tr><th class="p-2 md:p-4 text-center">#</th><th class="p-2 md:p-4">Hunter</th><th class="p-2 md:p-4 text-right">XP Won</th></tr>
-                            </thead>
-                            <tbody class="divide-y divide-gray-800">
-                                ${top10.length > 0 ? top10.map((h, i) => `
-                                    <tr class="hover:bg-yellow-900/10">
-                                        <td class="p-2 md:p-4 text-center font-bold text-gray-400 text-sm md:text-base">${i + 1}</td>
-                                        <td class="p-2 md:p-4 flex items-center gap-2 md:gap-3">
-                                            <div class="w-8 h-8 md:w-8 md:h-8 rounded bg-gray-800 overflow-hidden border border-gray-700 shrink-0">
-                                                <img data-src="${h.PhotoURL || ''}" src="${DEFAULT_AVATAR_B64}" class="leaderboard-photo w-full h-full object-cover">
-                                            </div>
-                                            <div class="min-w-0">
-                                                <div class="font-bold text-white text-xs md:text-base truncate">${h.Name}</div>
-                                                <div class="text-[8px] md:text-[10px] text-gray-500 uppercase tracking-wider truncate">${h.Guild || 'Unknown Guild'}</div>
-                                            </div>
-                                        </td>
-                                        <td class="p-2 md:p-4 text-right font-mono text-yellow-400 font-bold text-sm md:text-lg">${h._won}</td>
-                                    </tr>`).join('') : `<tr><td colspan="3" class="p-8 text-center text-gray-500 italic text-sm">No combat data available.</td></tr>`}
-                            </tbody>
-                        </table>
-                    </div>
+                    ${isPetTab && App.PetDuel ? `
+                        <div class="bg-gray-900/90 border border-fuchsia-900/50 rounded-xl p-4 shadow-2xl flex-grow overflow-y-auto custom-scroll w-full max-w-4xl mx-auto">
+                            ${App.PetDuel.renderLeaderboardHtml(selfId, targetTerm)}
+                        </div>
+                    ` : `
+                        <div class="bg-gray-900/90 border border-yellow-900/50 rounded-xl overflow-hidden shadow-2xl flex-grow overflow-y-auto custom-scroll w-full max-w-4xl mx-auto">
+                            <table class="w-full text-left">
+                                <thead class="bg-black/50 text-yellow-600 uppercase text-[10px] md:text-xs font-bold tracking-wider sticky top-0 backdrop-blur-sm z-10">
+                                    <tr><th class="p-2 md:p-4 text-center">#</th><th class="p-2 md:p-4">Hunter</th><th class="p-2 md:p-4 text-right">XP Won</th></tr>
+                                </thead>
+                                <tbody class="divide-y divide-gray-800">
+                                    ${top10.length > 0 ? top10.map((h, i) => `
+                                        <tr class="hover:bg-yellow-900/10">
+                                            <td class="p-2 md:p-4 text-center font-bold text-gray-400 text-sm md:text-base">${i + 1}</td>
+                                            <td class="p-2 md:p-4 flex items-center gap-2 md:gap-3">
+                                                <div class="w-8 h-8 md:w-8 md:h-8 rounded bg-gray-800 overflow-hidden border border-gray-700 shrink-0">
+                                                    <img data-src="${h.PhotoURL || ''}" src="${DEFAULT_AVATAR_B64}" class="leaderboard-photo w-full h-full object-cover">
+                                                </div>
+                                                <div class="min-w-0">
+                                                    <div class="font-bold text-white text-xs md:text-base truncate">${App.Helpers.escHtml(h.Name)}</div>
+                                                    <div class="text-[8px] md:text-[10px] text-gray-500 uppercase tracking-wider truncate">${App.Helpers.escHtml(h.Guild || 'Unknown Guild')}</div>
+                                                </div>
+                                            </td>
+                                            <td class="p-2 md:p-4 text-right font-mono text-yellow-400 font-bold text-sm md:text-lg">${h._won}</td>
+                                        </tr>`).join('') : `<tr><td colspan="3" class="p-8 text-center text-gray-500 italic text-sm">No combat data available for ${type === 'seasonal' ? App.Helpers.escHtml(seasonLbl) : 'Global'}.</td></tr>`}
+                                </tbody>
+                            </table>
+                        </div>
+                    `}
                 </div>`;
-                        setTimeout(() => { App.Helpers.processImages('.leaderboard-photo'); }, 100);
+                        if (!isPetTab) setTimeout(() => { App.Helpers.processImages('.leaderboard-photo'); }, 100);
                     },
 
                     initMatch(n) {
@@ -7101,6 +7154,10 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
 
                     shouldShowLeaderboard() {
                         return this.countScoredGuildsInTerm(this.getLeaderboardTerm()) >= 2;
+                    },
+
+                    shouldShowLeaderboardTab() {
+                        return this.shouldShowLeaderboard() || Boolean(App.PetDuel && App.PetDuel.hasSeasonalDuels(this.getLeaderboardTerm()));
                     },
 
                     transmuteGrade(ig) {
