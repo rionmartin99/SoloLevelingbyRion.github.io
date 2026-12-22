@@ -1,5 +1,6 @@
 <!--
 CHANGELOG:
+v2.4.3 - 2026-12-22 - Behavior Change - Consecutive Absence Warning: Removed Present streak reward pill/copy and replaced with escalating Consecutive Absence warning pill (shown only when absStreak > 0).
 v2.4.2 - 2026-12-22 - Safeguard - Weekend & Holiday Attendance Block: Disabled attendance submission and Gate check-in on Saturdays, Sundays, and teacher-configured holidays (attendance_holidays); shows clear No Class Today banner.
 v2.4.1 - 2026-12-22 - New Feature - Live Gate Check-In, Weak-Spot Coach & Missing Quests Checklist: Added teacher-gated Live Gate QR/4-digit check-in card (with Attendance Streak pill & auto +5 Pet Bond / 5-day +10 XP streak), 1-line plain-English Weak-Spot Coach (pure raw_score), and owner-only collapsible Active-Season Quests Checklist.
 v2.4.0 - 2026-12-22 - New Feature - Integrated Assistant Duty & Attendance: Added teacher-gated Assistant Duty card/modal (visible ONLY when logged in and IsAssistant is true) with absent-only fast P/A/L/E roster, offline localStorage sync queue, daily +10 Pet XP reward feedback (+3 Hunter XP if no Pet), and active-season-only Quests tab with optional teacher-toggled rubric evaluation.
@@ -2618,18 +2619,19 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         const activeGates = settings.active_gates || {};
                         const isOpen = Boolean(gateOn && activeGates[sec] && activeGates[sec].open && Number(activeGates[sec].expiresAt) > Date.now());
                         const att = (hunter.AttStats && typeof hunter.AttStats === 'object') ? hunter.AttStats : {};
-                        const streak = Number(att.streak || 0);
-                        const best = Number(att.bestStreak || 0);
+                        const absStreak = Number(att.absStreak || 0);
+                        const threshold = Math.max(2, Number(settings.attendance_consec_abs_threshold || 3));
+                        const extraPen = Number(settings.attendance_consec_abs_extra !== undefined ? settings.attendance_consec_abs_extra : 10);
                         const todayStr = App.Assistant ? App.Assistant.getTodayStr() : new Date().toISOString().slice(0, 10);
                         const checkedToday = att.lastPresentDate === todayStr;
 
-                        if (!isOpen && streak <= 0 && !checkedToday) return '';
-                        const streakPill = streak > 0
-                            ? `<span class="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/50 text-amber-200 text-[9px] font-mono">🔥 ${streak}d Streak${best > streak ? ` (Best ${best}d)` : ''}</span>`
+                        if (!isOpen && absStreak <= 0 && !checkedToday) return '';
+                        const streakPill = absStreak > 0
+                            ? `<span class="px-2 py-0.5 rounded-full ${absStreak >= threshold ? 'bg-red-600/30 border-red-400 text-red-100 animate-pulse' : 'bg-amber-500/15 border-amber-400/50 text-amber-200'} border text-[9px] font-mono">⚠️ ${absStreak} Consec. Absent${absStreak + 1 >= threshold && extraPen > 0 ? ` (Next: -${extraPen} extra XP)` : ''}</span>`
                             : '';
                         if (!isOpen) {
-                            return `<div class="mb-4 flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-900/70 border border-slate-700/70">
-                                <span class="text-[10px] font-mono text-emerald-300">${checkedToday ? '✅ Checked in today' : '📋 Attendance'}</span>
+                            return `<div class="mb-4 flex items-center justify-between gap-2 px-3 py-2 rounded-xl ${absStreak >= threshold ? 'bg-red-950/50 border-red-500/60' : 'bg-slate-900/70 border-slate-700/70'} border">
+                                <span class="text-[10px] font-mono ${absStreak > 0 ? 'text-red-300' : 'text-emerald-300'}">${absStreak > 0 ? '🚨 Attendance Warning' : '✅ Checked in today'}</span>
                                 ${streakPill}
                             </div>`;
                         }
@@ -2649,7 +2651,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                                     <button type="button" onclick="App.Gate.submitCode()" class="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-black uppercase tracking-wider cursor-pointer active:scale-95">Go</button>
                                     <button type="button" onclick="App.Gate.openQrScanner()" class="px-2.5 py-2 rounded-lg bg-cyan-700 hover:bg-cyan-600 text-white text-xs font-bold cursor-pointer active:scale-95" title="Scan Gate QR">📷</button>
                                 </div>
-                                <div class="text-[9px] text-gray-400 font-mono mt-1.5">Rewards: +5 Pet Bond/day · Every 5-day streak: +10 XP (no grade change).</div>`}
+                                <div class="text-[9px] text-gray-400 font-mono mt-1.5">Skip class without excuse &amp; consecutive absences trigger extra XP penalty + FATIGUE.</div>`}
                         </div>`;
                     },
                     async submitCode(rawVal) {
@@ -3023,7 +3025,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                                 </div>
                                 <div class="text-[9px] font-mono text-slate-400">Everyone defaults to <b class="text-emerald-300">P</b>. Only tap absent classmates.${penalty > 0 ? ` · Absent: <b class="text-red-300">-${penalty} XP</b>` : ''}</div>
                             </div>
-                            ${this.getDateClosedReason(this.curDate) ? `<div class="px-3 py-2 rounded-lg bg-indigo-950/60 border border-indigo-400/50 text-indigo-200 text-[11px] font-mono text-center">📅 <b>No attendance required</b> — ${this.getDateClosedReason(this.curDate)==='weekend'?'Weekend (Saturday/Sunday)':'Holiday / No-Class Day'}. Streaks are preserved automatically!</div>` : ''}
+                            ${this.getDateClosedReason(this.curDate) ? `<div class="px-3 py-2 rounded-lg bg-indigo-950/60 border border-indigo-400/50 text-indigo-200 text-[11px] font-mono text-center">📅 <b>No attendance required</b> — ${this.getDateClosedReason(this.curDate)==='weekend'?'Weekend (Saturday/Sunday)':'Holiday / No-Class Day'}. No penalty on non-class days.</div>` : ''}
                             ${this.alreadySaved ? `<div class="px-3 py-1.5 rounded-lg bg-cyan-950/50 border border-cyan-500/40 text-cyan-200 text-[10px] font-mono">Already submitted for this date — saving will update existing records.</div>` : ''}
                             ${roster.length === 0 ? '<div class="py-10 text-center text-xs text-slate-500 font-mono">No students found in this section.</div>' : renderGroup('Male', groups.Male) + renderGroup('Female', groups.Female) + renderGroup('Other', groups.Other)}
                         `;
