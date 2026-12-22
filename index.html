@@ -1,5 +1,6 @@
 <!--
 CHANGELOG:
+v2.5.1 - 2026-12-22 - Visual Overhaul - Luxury Wavy Gold Certificates & Custom SVG Badges: Upgraded live certificates with silky multi-layered wavy SVG ribbons & double metallic gold trim (removed Official Seal label), and replaced emoji badges with crisp gold-rimmed faceted SVG shield/medal emblems across Certificates, Hunter License (PNG export included), and Profile header.
 v2.5.0 - 2026-12-22 - New Feature - Certificate Accent Themes & Show-Off License Badges: Upgraded certificates with category-colored accents & badge seals, added owner-only 'Show on License (Max 3)' toggle backed by setDisplayBadges, and displayed equipped badges on both Hunter License (PNG export included) and Profile header.
 v2.4.4 - 2026-12-22 - Bug Fix - Active-Season-Only Quest Checklist: Fixed active term resolution to check both egs_active_term and current_quarter (e.g. T3 2026-2027), trimmed Term matching, filtered completed_quests by active term, and displayed the active season label without leaking older Term 1/2 quests.
 v2.4.3 - 2026-12-22 - Behavior Change - Consecutive Absence Warning: Removed Present streak reward pill/copy and replaced with escalating Consecutive Absence warning pill (shown only when absStreak > 0).
@@ -5877,7 +5878,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         const badgesEl = document.getElementById('ht-license-badges');
                         if (badgesEl) {
                             const disp = Array.isArray(hunter.DisplayBadges) ? hunter.DisplayBadges.slice(0, 3) : [];
-                            badgesEl.innerHTML = disp.map(b => `<span style="border-color:${App.Helpers.escHtml(b.color||'#d97706')}88;background:${App.Helpers.escHtml(b.color||'#d97706')}26;color:#f8fafc" class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full border text-[7.5px] font-black font-mono uppercase tracking-wider leading-none">${App.Helpers.escHtml(b.icon||'🏅')} ${App.Helpers.escHtml(b.label||'')}</span>`).join('');
+                            badgesEl.innerHTML = disp.map(b => App.Profile.renderBadgePillHtml(b, true)).join('');
                         }
                         idEl.textContent = hunter.ID;
                         rankEl.textContent = rank;
@@ -6874,7 +6875,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                             <div class="flex flex-wrap items-center gap-2 md:gap-4 mb-6 md:mb-10">
                                 <span class="bg-blue-900/30 text-blue-200 px-4 py-1.5 rounded-sm text-xs md:text-sm font-bold border border-blue-500/50 tracking-wider shadow-[0_0_10px_rgba(37,99,235,0.2)]">${hunter.Guild}</span>
                                 <span class="text-xl md:text-2xl text-gray-400 font-mono uppercase tracking-widest border-l border-gray-700 pl-4">${hunter.Job}${App.JobSkills ? App.JobSkills.renderJobBadgeHtml(hunter) : ''}</span>
-                                ${(Array.isArray(hunter.DisplayBadges) && hunter.DisplayBadges.length > 0) ? `<div class="w-full flex flex-wrap gap-1.5 mt-1">${hunter.DisplayBadges.slice(0, 3).map(b => `<span style="border-color:${App.Helpers.escHtml(b.color||'#d97706')}aa;background:${App.Helpers.escHtml(b.color||'#d97706')}22;color:#f8fafc" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[10px] font-black font-mono uppercase tracking-wider shadow">${App.Helpers.escHtml(b.icon||'🏅')} ${App.Helpers.escHtml(b.label||'')}</span>`).join('')}</div>` : ''}
+                                ${(Array.isArray(hunter.DisplayBadges) && hunter.DisplayBadges.length > 0) ? `<div class="w-full flex flex-wrap gap-1.5 mt-1">${hunter.DisplayBadges.slice(0, 3).map(b => App.Profile.renderBadgePillHtml(b, false)).join('')}</div>` : ''}
                             </div>
                             <div class="space-y-6 md:space-y-8">
                                 <div>
@@ -7366,20 +7367,130 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                     },
 
                     getCertBadgeMeta(c) {
-                        if (c && c.badge && c.badge.label) return c.badge;
                         const t = String((c && c.title) || '');
-                        if (t.includes('#1 Supreme Hunter')) return { icon: '👑', label: '#1 SUPREME', color: '#d97706' };
-                        if (t.includes('Shadow Arena Champion')) { const m = t.match(/#?([123])/); return { icon: '🐾', label: 'DUEL #' + (m ? m[1] : '1'), color: '#7c3aed' }; }
-                        if (t.includes('Seasonal Arena Rank')) { const m = t.match(/Rank\s*(\d+)/i); return { icon: '⚔️', label: 'ARENA #' + (m ? m[1] : '1'), color: '#dc2626' }; }
-                        if (t.includes('Perfect Attendance')) return { icon: '✅', label: '100% ATT', color: '#059669' };
-                        if (t.includes('Dedicated Section Assistant')) return { icon: '🛡️', label: 'ASST', color: '#0891b2' };
-                        if (t.includes('Most Improved')) return { icon: '📈', label: 'IMPROVED', color: '#0d9488' };
-                        if (t.includes('Best Overall')) return { icon: '🏆', label: 'BEST', color: '#b45309' };
-                        if (t.includes('Power Vanguard')) return { icon: '🛡️', label: 'VANGUARD', color: '#0284c7' };
-                        if (t.includes('Elite Ranker')) return { icon: '⭐', label: 'RANKER', color: '#3b82f6' };
-                        if (t.includes('Top Rank Experience')) return { icon: '⚡', label: 'TOP XP', color: '#2563eb' };
-                        if (t.includes('Global Elite Rating')) return { icon: '🎓', label: 'ELITE', color: '#4f46e5' };
-                        return { icon: '🏅', label: t.slice(0, 12).toUpperCase() || 'HONOR', color: '#d97706' };
+                        if (c && c.badge && c.badge.label) {
+                            let sym = c.badge.symbol || '';
+                            if (!sym) {
+                                if (t.includes('#1 Supreme Hunter')) sym = 'crown';
+                                else if (t.includes('Shadow Arena Champion')) sym = 'paw';
+                                else if (t.includes('Seasonal Arena Rank')) sym = 'swords';
+                                else if (t.includes('Perfect Attendance')) sym = 'check';
+                                else if (t.includes('Dedicated Section Assistant')) sym = 'shield';
+                                else if (t.includes('Most Improved')) sym = 'arrow';
+                                else if (t.includes('Best Overall')) sym = 'trophy';
+                                else if (t.includes('Power Vanguard')) sym = 'shield';
+                                else if (t.includes('Elite Ranker')) sym = 'diamond';
+                                else if (t.includes('Top Rank Experience')) sym = 'bolt';
+                                else if (t.includes('Global Elite Rating')) sym = 'star';
+                                else sym = 'gear';
+                            }
+                            return { icon: c.badge.icon || '', label: String(c.badge.label), color: c.badge.color || '#d97706', symbol: sym };
+                        }
+                        if (t.includes('#1 Supreme Hunter')) return { symbol: 'crown', label: '#1 SUPREME', color: '#d97706' };
+                        if (t.includes('Shadow Arena Champion')) { const m = t.match(/#?([123])/); return { symbol: 'paw', label: 'DUEL #' + (m ? m[1] : '1'), color: '#7c3aed' }; }
+                        if (t.includes('Seasonal Arena Rank')) { const m = t.match(/Rank\s*(\d+)/i); return { symbol: 'swords', label: 'ARENA #' + (m ? m[1] : '1'), color: '#dc2626' }; }
+                        if (t.includes('Perfect Attendance')) return { symbol: 'check', label: '100% ATT', color: '#059669' };
+                        if (t.includes('Dedicated Section Assistant')) return { symbol: 'shield', label: 'ASST', color: '#0891b2' };
+                        if (t.includes('Most Improved')) return { symbol: 'arrow', label: 'IMPROVED', color: '#0d9488' };
+                        if (t.includes('Best Overall')) return { symbol: 'trophy', label: 'BEST', color: '#b45309' };
+                        if (t.includes('Power Vanguard')) return { symbol: 'shield', label: 'VANGUARD', color: '#0284c7' };
+                        if (t.includes('Elite Ranker')) return { symbol: 'diamond', label: 'RANKER', color: '#3b82f6' };
+                        if (t.includes('Top Rank Experience')) return { symbol: 'bolt', label: 'TOP XP', color: '#2563eb' };
+                        if (t.includes('Global Elite Rating')) return { symbol: 'star', label: 'ELITE', color: '#4f46e5' };
+                        return { symbol: 'star', label: t.slice(0, 12).toUpperCase() || 'HONOR', color: '#d97706' };
+                    },
+
+                    renderBadgeSvgIcon(sym) {
+                        switch (sym) {
+                            case 'crown': return '<path d="M7 16.5L5.8 9.2l4.1 3.3L12 7.5l2.1 5 4.1-3.3L17 16.5H7zM7 18h10v1.4H7z" fill="#fffdf2"/>';
+                            case 'swords': return '<path d="M7 7l10 10M17 7L7 17" stroke="#fffdf2" stroke-width="2.1" stroke-linecap="round"/><circle cx="12" cy="12" r="2.1" fill="#fffdf2"/>';
+                            case 'bolt': return '<path d="M13.2 5.2L6.8 13h4.5l-1 5.8L17.2 11h-4.6l.6-5.8z" fill="#fffdf2"/>';
+                            case 'star': return '<path d="M12 5.6l1.8 4.1 4.4.4-3.3 3 1 4.3-3.9-2.3-3.9 2.3 1-4.3-3.3-3 4.4-.4L12 5.6z" fill="#fffdf2"/>';
+                            case 'trophy': return '<path d="M8.2 6.5h7.6v4.6a3.8 3.8 0 01-7.6 0V6.5zM10.9 14.8h2.2v2.4h-2.2zM8.5 17.2h7v1.5h-7z" fill="#fffdf2"/><path d="M8.2 8H6.5a1.5 1.5 0 001.7 2.4M15.8 8h1.7a1.5 1.5 0 01-1.7 2.4" fill="none" stroke="#fffdf2" stroke-width="1.3"/>';
+                            case 'shield': return '<path d="M12 5.4l5.8 2.4v4.4c0 3.7-2.4 5.9-5.8 7-3.4-1.1-5.8-3.3-5.8-7V7.8L12 5.4z" fill="none" stroke="#fffdf2" stroke-width="1.8"/><path d="M12 8.2l3.2 1.3v2.6c0 2-1.3 3.3-3.2 4-1.9-.7-3.2-2-3.2-4V9.5L12 8.2z" fill="#fffdf2" opacity="0.9"/>';
+                            case 'diamond': return '<path d="M12 5.2L18 12l-6 6.8L6 12l6-6.8z" fill="#fffdf2"/><path d="M12 7.5L15.8 12 12 16.5 8.2 12 12 7.5z" fill="#000" opacity="0.16"/>';
+                            case 'paw': return '<circle cx="12" cy="14.2" r="2.9" fill="#fffdf2"/><circle cx="8.1" cy="10.7" r="1.4" fill="#fffdf2"/><circle cx="10.5" cy="8.4" r="1.4" fill="#fffdf2"/><circle cx="13.5" cy="8.4" r="1.4" fill="#fffdf2"/><circle cx="15.9" cy="10.7" r="1.4" fill="#fffdf2"/>';
+                            case 'check': return '<path d="M7.2 12.6l3.1 3.2 6.5-7" fill="none" stroke="#fffdf2" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>';
+                            case 'arrow': return '<path d="M6.8 16.2l9.8-9.2M16.6 7h-4.5M16.6 7v4.5" fill="none" stroke="#fffdf2" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>';
+                            default: return '<circle cx="12" cy="12" r="4.4" fill="none" stroke="#fffdf2" stroke-width="2"/><circle cx="12" cy="12" r="1.7" fill="#fffdf2"/><path d="M12 5.5v1.8M12 16.7v1.8M5.5 12h1.8M16.7 12h1.8M7.4 7.4l1.3 1.3M15.3 15.3l1.3 1.3M16.6 7.4l-1.3 1.3M8.7 15.3l-1.3 1.3" stroke="#fffdf2" stroke-width="1.6" stroke-linecap="round"/>';
+                        }
+                    },
+
+                    renderBadgeSvg(meta, size = 18) {
+                        const col = /^#[0-9a-fA-F]{6}$/.test(String((meta && meta.color) || '')) ? meta.color : '#d97706';
+                        const sym = (meta && meta.symbol) || 'star';
+                        const uid = 'bg_' + Math.random().toString(36).slice(2, 7);
+                        return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" style="display:block;flex-shrink:0;">
+                            <defs>
+                                <linearGradient id="g_${uid}" x1="0%" y1="0%" x2="100%" y2="100%">
+                                    <stop offset="0%" stop-color="#fff0a8"/>
+                                    <stop offset="48%" stop-color="#d4af37"/>
+                                    <stop offset="100%" stop-color="#7c5b10"/>
+                                </linearGradient>
+                                <radialGradient id="r_${uid}" cx="35%" cy="30%" r="75%">
+                                    <stop offset="0%" stop-color="${col}" stop-opacity="1"/>
+                                    <stop offset="100%" stop-color="#0f172a" stop-opacity="0.92"/>
+                                </radialGradient>
+                            </defs>
+                            <polygon points="12,1.2 21.2,6.5 21.2,17.5 12,22.8 2.8,17.5 2.8,6.5" fill="url(#g_${uid})"/>
+                            <polygon points="12,2.7 19.8,7.2 19.8,16.8 12,21.3 4.2,16.8 4.2,7.2" fill="url(#r_${uid})"/>
+                            <polygon points="12,3.4 19.1,7.5 19.1,16.5 12,20.6 4.9,16.5 4.9,7.5" fill="none" stroke="#fff3c4" stroke-opacity="0.5" stroke-width="0.6"/>
+                            ${App.Profile.renderBadgeSvgIcon(sym)}
+                        </svg>`;
+                    },
+
+                    renderBadgePillHtml(b, compact) {
+                        const meta = (b && b.symbol) ? b : App.Profile.getCertBadgeMeta({ title: (b && b.label) || '', badge: b });
+                        const col = /^#[0-9a-fA-F]{6}$/.test(String(meta.color || '')) ? meta.color : '#d97706';
+                        const label = App.Helpers.escHtml(String(meta.label || 'AWARD'));
+                        const pad = compact ? 'padding:2px 6px 2px 3px;font-size:7px;' : 'padding:3px 10px 3px 4px;font-size:9.5px;';
+                        return `<span style="display:inline-flex;align-items:center;gap:4px;${pad}border-radius:999px;border:1px solid #d4af37aa;background:linear-gradient(135deg,#0f172aee,${col}44);color:#fefce8;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;line-height:1;box-shadow:0 2px 8px ${col}38;">${App.Profile.renderBadgeSvg(meta, compact ? 13 : 17)}<span>${label}</span></span>`;
+                    },
+
+                    renderCertWaveFrameSvg(accent) {
+                        const col = /^#[0-9a-fA-F]{6}$/.test(String(accent || '')) ? accent : '#d97706';
+                        const uid = 'cf_' + Math.random().toString(36).slice(2, 7);
+                        return `<svg viewBox="0 0 800 540" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;">
+                            <defs>
+                                <linearGradient id="bg_${uid}" x1="0%" y1="0%" x2="100%" y2="100%">
+                                    <stop offset="0%" stop-color="#fffdf8"/>
+                                    <stop offset="52%" stop-color="#faf5ea"/>
+                                    <stop offset="100%" stop-color="#f2ead9"/>
+                                </linearGradient>
+                                <linearGradient id="gd_${uid}" x1="0%" y1="0%" x2="100%" y2="100%">
+                                    <stop offset="0%" stop-color="#f7df8a"/>
+                                    <stop offset="45%" stop-color="#c9971a"/>
+                                    <stop offset="100%" stop-color="#8b6508"/>
+                                </linearGradient>
+                                <linearGradient id="wv_${uid}" x1="0%" y1="0%" x2="100%" y2="0%">
+                                    <stop offset="0%" stop-color="${col}" stop-opacity="0.22"/>
+                                    <stop offset="55%" stop-color="#d4af37" stop-opacity="0.12"/>
+                                    <stop offset="100%" stop-color="${col}" stop-opacity="0.03"/>
+                                </linearGradient>
+                            </defs>
+                            <rect width="800" height="540" fill="url(#bg_${uid})"/>
+                            <!-- Silky wavy ribbons top-left -->
+                            <path d="M0,0 L420,0 C310,48 210,18 110,96 C62,134 26,184 0,248 Z" fill="url(#wv_${uid})"/>
+                            <path d="M0,0 L355,0 C255,40 168,14 82,80 C44,110 18,150 0,198 Z" fill="${col}" fill-opacity="0.08"/>
+                            <path d="M0,248 C26,184 62,134 110,96 C210,18 310,48 420,0" fill="none" stroke="url(#gd_${uid})" stroke-width="2.2" opacity="0.85"/>
+                            <path d="M0,224 C30,164 68,118 116,82 C208,16 300,36 392,0" fill="none" stroke="${col}" stroke-width="0.9" opacity="0.45"/>
+                            <!-- Silky wavy ribbons bottom-right -->
+                            <path d="M800,540 L540,540 C610,510 675,526 734,478 C762,454 784,418 800,372 Z" fill="url(#wv_${uid})"/>
+                            <path d="M800,540 L590,540 C650,518 700,530 748,492 C772,470 788,442 800,406 Z" fill="${col}" fill-opacity="0.09"/>
+                            <path d="M800,372 C784,418 762,454 734,478 C675,526 610,510 540,540" fill="none" stroke="url(#gd_${uid})" stroke-width="2.2" opacity="0.85"/>
+                            <path d="M800,390 C780,432 756,464 726,488 C674,528 618,518 562,540" fill="none" stroke="${col}" stroke-width="0.9" opacity="0.45"/>
+                            <!-- Subtle bottom silk wave -->
+                            <path d="M0,492 Q200,468 400,494 T800,484 L800,540 L0,540 Z" fill="#d4af37" fill-opacity="0.06"/>
+                            <path d="M0,492 Q200,468 400,494 T800,484" fill="none" stroke="url(#gd_${uid})" stroke-width="1" opacity="0.5"/>
+                            <!-- Double metallic gold trim frame -->
+                            <rect x="14" y="14" width="772" height="512" fill="none" stroke="url(#gd_${uid})" stroke-width="3"/>
+                            <rect x="23" y="23" width="754" height="494" fill="none" stroke="${col}" stroke-width="0.9" stroke-opacity="0.55"/>
+                            <!-- Corner diamond ornaments -->
+                            <polygon points="23,14 29,23 23,32 17,23" fill="url(#gd_${uid})"/>
+                            <polygon points="777,14 783,23 777,32 771,23" fill="url(#gd_${uid})"/>
+                            <polygon points="23,508 29,517 23,526 17,517" fill="url(#gd_${uid})"/>
+                            <polygon points="777,508 783,517 777,526 771,517" fill="url(#gd_${uid})"/>
+                        </svg>`;
                     },
 
                     async toggleCertBadgeOnLicense(hunterId, certId) {
@@ -7415,50 +7526,49 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                             const eq = equippedIds.has(String(c.id));
                             return `
                             <div class="mb-10 relative group pt-4" id="cert-container-${c.id}">
-                                <div id="cert-${c.id}" class="bg-gradient-to-br from-white via-gray-50 to-gray-100 border-4 p-8 pt-12 pb-24 rounded-sm shadow-[0_0_40px_rgba(0,0,0,0.1)] text-center relative flex flex-col items-center justify-between" style="width: 100%; max-width: 800px; margin: 0 auto; min-width: 320px; min-height: 540px; border-color: ${bm.color};">
-                                    <div class="absolute inset-2 border-2 border-yellow-500/30 rounded-sm pointer-events-none"></div>
-                                    
-                                    <div class="w-full mb-6">
-                                        <div class="mb-8 flex justify-center items-center gap-4">
-                                            <div class="h-[1px] w-12 md:w-24 bg-gradient-to-r from-transparent to-yellow-600"></div>
-                                            <h3 style="color:${bm.color}" class="font-bold tracking-[0.3em] uppercase text-[10px] md:text-sm drop-shadow-sm">${App.Helpers.escHtml(bm.icon)} CERTIFICATE OF RECOGNITION</h3>
-                                            <div class="h-[1px] w-12 md:w-24 bg-gradient-to-l from-transparent to-yellow-600"></div>
+                                <div id="cert-${c.id}" class="relative overflow-hidden shadow-[0_20px_60px_rgba(0,0,0,0.45)] text-center flex flex-col items-center justify-between p-8 md:p-12 pt-12 md:pt-14 pb-10 md:pb-12" style="width: 100%; max-width: 820px; margin: 0 auto; min-width: 320px; min-height: 540px; border-radius: 6px; background: #fffdf8;">
+                                    ${App.Profile.renderCertWaveFrameSvg(bm.color)}
+                                    <div class="w-full mb-4 relative z-10">
+                                        <div class="mb-5 flex justify-center items-center gap-3 md:gap-5">
+                                            <div class="h-[1px] w-12 md:w-28" style="background:linear-gradient(90deg,transparent,#c9971a);"></div>
+                                            <h3 class="font-bold tracking-[0.28em] uppercase text-[9px] md:text-xs" style="color:#9c781d;">CERTIFICATE OF RECOGNITION</h3>
+                                            <div class="h-[1px] w-12 md:w-28" style="background:linear-gradient(90deg,#c9971a,transparent);"></div>
                                         </div>
-                                        
-                                        <h2 class="cinzel text-3xl md:text-5xl font-black text-gray-900 mb-6 tracking-wide drop-shadow-sm pb-4">${c.title}</h2>
-                                        
-                                        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-[10px] font-black font-mono uppercase tracking-wider mb-4" style="border-color:${bm.color};color:${bm.color};background:${bm.color}14">${App.Helpers.escHtml(bm.icon)} BADGE: ${App.Helpers.escHtml(bm.label)}</div>
-                                        <div class="text-gray-500 font-mono text-[10px] md:text-xs uppercase tracking-widest mb-2">Awarded To</div>
-                                        <h1 class="cinzel text-4xl md:text-6xl text-yellow-500 font-black tracking-tighter drop-shadow-lg [text-shadow:0_2px_4px_rgba(0,0,0,0.4)] mb-8 md:mb-10 mt-2 leading-tight">${hunter.Name.toUpperCase()}</h1>
-                                        
-                                        <p class="text-gray-800 italic max-w-lg mx-auto leading-relaxed md:text-xl relative z-10 px-4">${c.citation}</p>
+
+                                        <h2 class="cinzel text-2xl md:text-4xl font-black text-slate-900 mb-4 tracking-wide leading-tight">${App.Helpers.escHtml(c.title)}</h2>
+
+                                        <div class="flex justify-center mb-5">${App.Profile.renderBadgePillHtml(bm, false)}</div>
+
+                                        <div class="text-slate-500 font-mono text-[9px] md:text-[11px] uppercase tracking-[0.3em] mb-1.5">Awarded To</div>
+                                        <h1 class="cinzel text-3xl md:text-5xl font-black tracking-tight mb-5 leading-tight" style="color:${bm.color}; text-shadow: 0 1px 0 rgba(212,175,55,0.28);">${App.Helpers.escHtml(String(hunter.Name || '').toUpperCase())}</h1>
+
+                                        <p class="text-slate-700 italic max-w-xl mx-auto leading-relaxed text-sm md:text-lg px-2">${App.Helpers.escHtml(c.citation)}</p>
                                     </div>
-                                    
-                                    <div class="w-full flex justify-between items-end mt-auto pt-8 px-4 md:px-12 border-t border-gray-300 relative z-10">
-                                        <div class="text-left w-[45%] md:w-1/3">
-                                            <div class="border-b border-gray-400 pb-1 mb-1 font-mono text-gray-900 text-[10px] md:text-sm font-bold leading-tight whitespace-nowrap overflow-visible">${new Date(c.date).toLocaleDateString()}</div>
-                                            <div class="text-[9px] md:text-[10px] text-gray-700 font-bold tracking-widest leading-tight">Date Issued</div>
+
+                                    <div class="w-full flex justify-between items-end mt-auto pt-6 px-3 md:px-10 relative z-10" style="border-top: 1px solid rgba(201,151,26,0.35);">
+                                        <div class="text-left w-[38%]">
+                                            <div class="pb-1 mb-1 font-mono text-slate-900 text-[10px] md:text-sm font-bold leading-tight whitespace-nowrap" style="border-bottom: 1.5px solid #9c781d;">${new Date(c.date).toLocaleDateString(undefined, { year:'numeric', month:'long', day:'numeric' })}</div>
+                                            <div class="text-[8px] md:text-[9px] text-slate-600 font-bold uppercase tracking-[0.2em]">Date Issued</div>
                                         </div>
-                                        
-                                        <div class="h-16 w-16 md:h-24 md:w-24 absolute left-1/2 transform -translate-x-1/2 -bottom-4 md:-bottom-6 z-20 flex items-center justify-center bg-white rounded-full shadow-sm ring-4 ring-white/50">
-                                            ${App.state.systemData?.settings?.logo_main ? `<img src="${App.Helpers.getDirectGdriveUrl(App.state.systemData.settings.logo_main)}" class="h-12 w-12 md:h-20 md:w-20 object-contain drop-shadow-md">` : ``}
+
+                                        <div class="flex items-center justify-center shrink-0 -mb-2" style="width:74px;height:74px;border-radius:999px;background:radial-gradient(circle,#fffdf8 58%,#f4e6be 100%);border:2px solid #c9971a;box-shadow:0 6px 20px rgba(156,120,29,0.28);">
+                                            ${App.state.systemData?.settings?.logo_main ? `<img src="${App.Helpers.getDirectGdriveUrl(App.state.systemData.settings.logo_main)}" class="h-12 w-12 object-contain" style="border-radius:999px;">` : App.Profile.renderBadgeSvg(bm, 46)}
                                         </div>
-                                        
-                                        <div class="text-right w-[45%] md:w-1/3 overflow-visible">
-                                            <div class="border-b border-gray-400 pb-1 mb-1 font-mono text-gray-900 text-[10px] md:text-sm font-bold leading-tight whitespace-nowrap overflow-visible relative right-0 text-right">PHILIP MARION MARTIN</div>
-                                            <div class="text-[9px] md:text-[10px] text-gray-700 font-bold tracking-widest leading-tight relative right-0 text-right">Robotics Subject Teacher</div>
+
+                                        <div class="text-right w-[38%]">
+                                            <div class="pb-1 mb-1 font-mono text-slate-900 text-[10px] md:text-sm font-bold leading-tight whitespace-nowrap" style="border-bottom: 1.5px solid #9c781d;">PHILIP MARION MARTIN</div>
+                                            <div class="text-[8px] md:text-[9px] text-slate-600 font-bold uppercase tracking-[0.18em]">Robotics Subject Teacher</div>
                                         </div>
                                     </div>
                                 </div>
-                                
-                                <div class="mt-4 flex justify-center gap-4 transition-opacity md:opacity-0 group-hover:opacity-100 pb-12">
+
+                                <div class="mt-4 flex flex-wrap justify-center gap-3 transition-opacity md:opacity-0 group-hover:opacity-100 pb-10">
                                     ${isOwner ? `<button type="button" onclick="App.Profile.toggleCertBadgeOnLicense('${hunter.ID}', '${c.id}')" class="${eq ? 'bg-emerald-600 hover:bg-emerald-500 text-white' : 'bg-gray-800 hover:bg-gray-700 text-cyan-200 border border-cyan-500/40'} font-bold py-2 px-4 rounded text-xs uppercase tracking-widest transition-colors cursor-pointer">${eq ? '✅ On License' : '📌 Show on License'}</button>` : ''}
-                                    <button onclick="App.Profile.downloadCertificate('${c.id}', '${hunter.Name.replace(/[^a-zA-Z0-9]/g, '_')}')" class="bg-blue-600 hover:bg-blue-500 text-white font-bold py-2 px-6 rounded text-xs uppercase tracking-widest transition-colors flex items-center gap-2">
+                                    <button onclick="App.Profile.downloadCertificate('${c.id}', '${hunter.Name.replace(/[^a-zA-Z0-9]/g, '_')}')" class="bg-blue-600 hover:bg-blue-500 text-white font-bold py-2 px-5 rounded text-xs uppercase tracking-widest transition-colors flex items-center gap-2 cursor-pointer">
                                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
-                                        Download Certificate
+                                        Download
                                     </button>
-                                    <button onclick="App.Profile.deleteCertificate('${hunter.ID}', '${c.id}')" class="bg-red-900/40 hover:bg-red-600 text-red-500 hover:text-white font-bold py-2 px-6 rounded border border-red-500/50 text-xs uppercase tracking-widest transition-colors flex items-center gap-2">
-                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                                    <button onclick="App.Profile.deleteCertificate('${hunter.ID}', '${c.id}')" class="bg-red-900/40 hover:bg-red-600 text-red-500 hover:text-white font-bold py-2 px-5 rounded border border-red-500/50 text-xs uppercase tracking-widest transition-colors flex items-center gap-2 cursor-pointer">
                                         Delete
                                     </button>
                                 </div>
