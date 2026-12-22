@@ -1,5 +1,6 @@
 /*
 CHANGELOG:
+v1.0.24 - 2026-12-22 - Update - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v2.3.1 for Job Skills Guidebook and pure raw_score Trajectory chart.
 v1.0.23 - 2026-12-22 - Feature - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v2.3.0 for automated self-service Job Skills and VS Mode anti-cheat hardening.
 v1.0.22 - 2026-12-22 - Update - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v2.2.2 for EGS 30/30/40 exam sub-weight rating parity and Final Grade 'In Progress' remark sync.
 v1.0.21 - 2026-12-22 - Update - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v2.2.1 for active-season-only VS Mode and Pet Duel leaderboards.
@@ -26,7 +27,7 @@ v1.0.1 - 2026-12-15 12:56:00 - Fix - Cache Version Bump: Updated CACHE_NAME to h
 v1.0.0 - 2026-12-15 10:55:00 - New Feature - Initial Hunter Terminal PWA Service Worker: Added resilient shell caching and network-first navigation while bypassing Google Apps Script and proxy API requests.
 */
 
-const CACHE_NAME = 'hunter-terminal-shell-v2.3.0';
+const CACHE_NAME = 'hunter-terminal-shell-v2.3.1';
 const PRECACHE_URLS = [
     './',
     './manifest.json',
