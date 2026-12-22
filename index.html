@@ -1,5 +1,6 @@
 <!--
 CHANGELOG:
+v2.3.5 - 2026-12-22 - Enhancement - Pet Duel Invite Scout Pill: Extended Ranger's Combat Scout pill into the Incoming Pet Duel Challenge popup showing the challenger's seasonal Pet Duel W/L, win rate %, and Pet archetype counter hint (masked by Assassin's Shadow Cloak).
 v2.3.4 - 2026-12-22 - Copy & UI Polish: Changed all guide buttons to icon-only 📖 buttons, removed teacher-approval and self-service wording, and renamed all user-facing EGS labels to Academic Grade.
 v2.3.3 - 2026-12-22 - Fix - Faster PWA Auto-Updates: Registered sw.js with { updateViaCache: 'none' }, triggered reg.update() on launch and foreground resume, added safe single reload on controllerchange (skipped during active VS/Pet Duel battles), and bypassed HTTP cache for online navigation requests in sw.js.
 v2.3.2 - 2026-12-22 - Fix - Always-Visible Job Skills Card & Guide Button: Shown the Job Skills card header and 📖 Guide button even when viewing a profile without logging in (keeping My Skills strictly private to the logged-in owner and keeping other jobs hidden), and added a 📖 Full Guide button inside individual (?) skill modals.
@@ -2220,7 +2221,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         if (!s.termBadge || String(s.termBadgeTerm) !== term) return '';
                         return ` <span class="inline-block ml-1.5 px-1.5 py-0.5 rounded text-[8px] font-black uppercase tracking-wider bg-amber-900/60 border border-amber-400/70 text-amber-200 align-middle">✦ ${this.esc(s.termBadge)}</span>`;
                     },
-                    renderScoutPill(targetId) {
+                    renderScoutPill(targetId, mode = 'vs') {
                         const selfH = this.getCurrentHunter();
                         if (!selfH || !this.hasScoutUnlocked(selfH)) return '';
                         const target = App.Helpers.findHunter(targetId);
@@ -2229,13 +2230,22 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         if (tSkill.shadowCloakUntil && new Date(tSkill.shadowCloakUntil) > new Date()) {
                             return `<div class="mt-1 inline-block px-1.5 py-0.5 rounded bg-purple-950/70 border border-purple-500/40 text-[8px] font-mono text-purple-300">🕵 INTEL MASKED (Shadow Cloak)</div>`;
                         }
+                        const petSp = target.Pet && target.Pet.species ? String(target.Pet.species).toLowerCase() : '';
+                        const hintMap = { igris: 'Counter: Heavy/Guard', beru: 'Counter: Burst/Shield', iron: 'Counter: Mystic/Burn', tank: 'Counter: Mystic/Slow', tusk: 'Counter: Speed/Crit', kaisel: 'Counter: Guard/Burst' };
+                        const hint = hintMap[petSp] || 'No Pet bound';
+                        if (mode === 'duel') {
+                            const dw = Number(target.Pet && target.Pet.seasonDuelWins) || 0;
+                            const dl = Number(target.Pet && target.Pet.seasonDuelLosses) || 0;
+                            const dt = dw + dl;
+                            const dwr = dt > 0 ? Math.round((dw / dt) * 100) : 0;
+                            const st = Number(target.Pet && target.Pet.seasonDuelStreak) || 0;
+                            const stTxt = st >= 2 ? ` · 🔥${st}` : '';
+                            return `<div class="mb-3 inline-block px-2 py-0.5 rounded bg-cyan-950/70 border border-cyan-500/40 text-[9px] font-mono text-cyan-200">🎯 Duel ${dw}W-${dl}L (${dwr}%)${stTxt} · ${hint}</div>`;
+                        }
                         const ch = Array.isArray(target.combat_history) ? target.combat_history : [];
                         const wins = ch.filter(m => m.result === 'WIN').length;
                         const total = ch.length;
                         const wr = total > 0 ? Math.round((wins / total) * 100) : 0;
-                        const petSp = target.Pet && target.Pet.species ? String(target.Pet.species).toLowerCase() : '';
-                        const hintMap = { igris: 'Counter: Heavy/Guard', beru: 'Counter: Burst/Shield', iron: 'Counter: Mystic/Burn', tank: 'Counter: Mystic/Slow', tusk: 'Counter: Speed/Crit', kaisel: 'Counter: Guard/Burst' };
-                        const hint = hintMap[petSp] || 'No Pet bound';
                         return `<div class="mt-1 inline-block px-1.5 py-0.5 rounded bg-cyan-950/70 border border-cyan-500/40 text-[8px] font-mono text-cyan-200">🎯 VS ${wins}/${total} (${wr}%) · ${hint}</div>`;
                     },
                     getActiveChargeChips(hunter) {
@@ -3973,7 +3983,8 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                             <img src="${sp.src}" class="w-16 h-16 mx-auto object-contain my-2" alt="">
                             <div class="text-sm font-black text-white cinzel">${App.Helpers.escHtml(inv.fromName)}</div>
                             <div class="text-[11px] text-cyan-300 font-mono">${App.Helpers.escHtml(inv.fromPetName)} (${inv.fromPetRank}-Rank)</div>
-                            <div class="text-[10px] text-gray-400 font-mono mt-1 mb-4">${inv.mode.toUpperCase()} · Equalized: ${inv.equalized ? 'ON' : 'OFF'} · <span id="duel-inv-timer" class="text-amber-300 font-bold">${getRem()}s</span></div>
+                            <div class="text-[10px] text-gray-400 font-mono mt-1 ${App.JobSkills && inv.fromId && App.JobSkills.renderScoutPill(inv.fromId, 'duel') ? 'mb-1.5' : 'mb-4'}">${inv.mode.toUpperCase()} · Equalized: ${inv.equalized ? 'ON' : 'OFF'} · <span id="duel-inv-timer" class="text-amber-300 font-bold">${getRem()}s</span></div>
+                            ${App.JobSkills && inv.fromId ? App.JobSkills.renderScoutPill(inv.fromId, 'duel') : ''}
                             <div class="grid grid-cols-2 gap-3">
                                 <button type="button" onclick="App.PetDuel.respond('${inv.matchId}', false)" class="py-2.5 rounded border border-gray-600 text-gray-300 hover:text-white text-xs font-bold uppercase cursor-pointer">Decline</button>
                                 <button type="button" onclick="App.PetDuel.respond('${inv.matchId}', true)" class="py-2.5 rounded bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-black uppercase border border-cyan-300 cursor-pointer">Accept Duel</button>
