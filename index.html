@@ -1,5 +1,6 @@
 <!--
 CHANGELOG:
+v2.3.4 - 2026-12-22 - Copy & UI Polish: Changed all guide buttons to icon-only 📖 buttons, removed teacher-approval and self-service wording, and renamed all user-facing EGS labels to Academic Grade.
 v2.3.3 - 2026-12-22 - Fix - Faster PWA Auto-Updates: Registered sw.js with { updateViaCache: 'none' }, triggered reg.update() on launch and foreground resume, added safe single reload on controllerchange (skipped during active VS/Pet Duel battles), and bypassed HTTP cache for online navigation requests in sw.js.
 v2.3.2 - 2026-12-22 - Fix - Always-Visible Job Skills Card & Guide Button: Shown the Job Skills card header and 📖 Guide button even when viewing a profile without logging in (keeping My Skills strictly private to the logged-in owner and keeping other jobs hidden), and added a 📖 Full Guide button inside individual (?) skill modals.
 v2.3.1 - 2026-12-22 - UX & Academic Purity Update - Job Skills Guidebook & raw_score Trajectory Chart: Added a 4-tab Job Skills Guidebook (Basics, My Skills [own job only], Modes & VS, Rules & Anti-Abuse) with a 📖 Guide button on the Job Skills card header, and switched the Trajectory line chart from xp_awarded to raw_score to reflect pure academic scores.
@@ -2118,9 +2119,9 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                     RANK_ORDER: ['E', 'D', 'C', 'B', 'A', 'S'],
                     CD_MS: { E: 7 * 86400000, D: 7 * 86400000, C: 14 * 86400000, S: 365 * 86400000 },
                     SKILLS: {
-                        mage_e:     { id: 'mage_e',     job: 'Mage',     name: 'Mana Infusion',    minRank: 'E', cost: 1,  mode: 'QUEST',        target: 'self',      badge: null,       desc: 'Next new quest (72h): +5 bonus XP (non-EGS).' },
+                        mage_e:     { id: 'mage_e',     job: 'Mage',     name: 'Mana Infusion',    minRank: 'E', cost: 1,  mode: 'QUEST',        target: 'self',      badge: null,       desc: 'Next new quest (72h): +5 bonus XP (bonus XP only).' },
                         mage_d:     { id: 'mage_d',     job: 'Mage',     name: 'Arcane Shield',    minRank: 'D', cost: 2,  mode: 'FATIGUE',      target: 'self',      badge: null,       desc: '72h Ward: reduces incoming FATIGUE penalty from 50% to 25%.' },
-                        mage_c:     { id: 'mage_c',     job: 'Mage',     name: 'Meteor',           minRank: 'C', cost: 4,  mode: 'QUEST',        target: 'self',      badge: null,       desc: 'Next new quest (72h): +15% bonus XP (cap +25, non-EGS).' },
+                        mage_c:     { id: 'mage_c',     job: 'Mage',     name: 'Meteor',           minRank: 'C', cost: 4,  mode: 'QUEST',        target: 'self',      badge: null,       desc: 'Next new quest (72h): +15% bonus XP (cap +25, bonus XP only).' },
                         mage_s:     { id: 'mage_s',     job: 'Mage',     name: 'Apocalypse',       minRank: 'S', cost: 10, mode: 'QUEST',        target: 'self',      badge: 'ARCHMAGE', desc: 'Next 3 new quests (72h): +10 bonus XP each + ARCHMAGE badge.' },
                         fighter_e:  { id: 'fighter_e',  job: 'Fighter',  name: 'Provoke',          minRank: 'E', cost: 1,  mode: 'VS MODE',      target: 'self',      badge: null,       desc: 'Next staked VS win (72h): +5 bonus XP.' },
                         fighter_d:  { id: 'fighter_d',  job: 'Fighter',  name: 'Iron Skin',        minRank: 'D', cost: 2,  mode: 'VS MODE',      target: 'self',      badge: null,       desc: 'Next staked VS loss (72h): refunds 1 staked AP.' },
@@ -2276,7 +2277,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                                             <div class="text-[9px] font-mono text-gray-400">Log in as owner to view &amp; activate</div>
                                         </div>
                                     </div>
-                                    <button type="button" onclick="App.JobSkills.openGuidebook('basics')" class="shrink-0 inline-flex items-center gap-1 px-2.5 rounded-lg bg-cyan-950/70 hover:bg-cyan-800/70 border border-cyan-500/50 text-cyan-200 text-[10px] font-black uppercase tracking-wider cursor-pointer" title="Job Skills Guide &amp; Mechanics">📖 Guide</button>
+                                    <button type="button" onclick="App.JobSkills.openGuidebook('basics')" class="shrink-0 inline-flex items-center justify-center w-10 rounded-lg bg-cyan-950/70 hover:bg-cyan-800/70 border border-cyan-500/50 text-cyan-200 text-sm cursor-pointer" title="Job Skills Guide" aria-label="Job Skills Guide">📖</button>
                                 </div>
                             </div>`;
                         }
@@ -2327,12 +2328,12 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                                             <span class="text-sm">⚔️</span>
                                             <div class="text-left min-w-0">
                                                 <div class="text-[10px] font-black uppercase tracking-widest text-indigo-200 truncate">${this.esc(hunter.Job)} Job Skills <span class="text-gray-400 font-mono font-normal">(${mySkills.length})</span></div>
-                                                <div class="text-[9px] font-mono text-gray-400">${enabled ? `${readyCount} ready · ${myAP} AP · Self-Service` : 'Paused by System'}</div>
+                                                <div class="text-[9px] font-mono text-gray-400">${enabled ? `${readyCount} ready · ${myAP} AP` : 'Paused by System'}</div>
                                             </div>
                                         </div>
                                         <span id="job-skills-arrow" class="text-indigo-300 text-xs font-bold shrink-0">${this.expanded ? '▲' : '▼'}</span>
                                     </button>
-                                    <button type="button" onclick="App.JobSkills.openGuidebook('basics')" class="shrink-0 inline-flex items-center gap-1 px-2.5 rounded-lg bg-cyan-950/70 hover:bg-cyan-800/70 border border-cyan-500/50 text-cyan-200 text-[10px] font-black uppercase tracking-wider cursor-pointer" title="Job Skills Guide &amp; Mechanics">📖 Guide</button>
+                                    <button type="button" onclick="App.JobSkills.openGuidebook('basics')" class="shrink-0 inline-flex items-center justify-center w-10 rounded-lg bg-cyan-950/70 hover:bg-cyan-800/70 border border-cyan-500/50 text-cyan-200 text-sm cursor-pointer" title="Job Skills Guide" aria-label="Job Skills Guide">📖</button>
                                 </div>
                                 ${chips.length > 0 ? `<div class="flex flex-wrap gap-1.5 mt-2">${chips.join('')}</div>` : ''}
                                 <div id="job-skills-body" class="${bodyCls} mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -2368,10 +2369,10 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                                     <div>• Cost: <span class="text-emerald-300 font-bold">${sk.cost} AP</span></div>
                                     <div>• Cooldown: <span class="text-amber-300">${sk.minRank === 'S' ? 'Once per active Term' : (sk.minRank === 'C' ? '14 days (shared C-tier)' : '7 days (shared tier)')}</span></div>
                                     <div>• Anti-Cheat: Staked VS matches only (min 1 AP/side, 1/24h pair cap, 3/day cap, 1 shield max).</div>
-                                    <div>• Grades: Bonus XP never alters EGS raw scores.</div>
+                                    <div>• Grades: Bonus XP never alters Academic Grade raw scores.</div>
                                 </div>
                                 <div class="grid grid-cols-2 gap-2">
-                                    <button type="button" onclick="App.JobSkills.openGuidebook('basics')" class="py-2 rounded bg-cyan-950/70 hover:bg-cyan-800/70 border border-cyan-500/50 text-cyan-200 text-xs font-bold uppercase cursor-pointer">📖 Full Guide</button>
+                                    <button type="button" onclick="App.JobSkills.openGuidebook('basics')" class="py-2 rounded bg-cyan-950/70 hover:bg-cyan-800/70 border border-cyan-500/50 text-cyan-200 text-sm cursor-pointer" title="Full Guide" aria-label="Full Guide">📖</button>
                                     <button type="button" onclick="App.JobSkills.closeModal()" class="py-2 rounded bg-gray-800 hover:bg-gray-700 text-xs font-bold uppercase cursor-pointer">Close</button>
                                 </div>
                             </div>`);
@@ -2499,8 +2500,8 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                             body = `
                                 <div class="space-y-2.5 text-xs text-gray-200 leading-relaxed">
                                     <div class="p-3 rounded bg-indigo-950/30 border border-indigo-500/40">
-                                        <div class="text-[10px] font-black uppercase text-indigo-300 mb-1">⚡ 100% Automated Self-Service</div>
-                                        <p>Activate your <b>${this.esc(jobName)}</b> skills straight from your Status Tab using Action Points (<b>AP</b>). Effects apply instantly — no teacher approval needed!</p>
+                                        <div class="text-[10px] font-black uppercase text-indigo-300 mb-1">⚡ Instant Activation</div>
+                                        <p>Activate your <b>${this.esc(jobName)}</b> skills straight from your Status Tab using Action Points (<b>AP</b>). Effects apply automatically right away.</p>
                                     </div>
                                     <div class="p-3 rounded bg-gray-950 border border-gray-800 space-y-1.5 text-[11px]">
                                         <div class="text-[10px] font-black uppercase text-cyan-300">Rank Unlocks, Costs &amp; Cooldowns</div>
@@ -2511,7 +2512,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                                     </div>
                                     <div class="p-3 rounded bg-emerald-950/30 border border-emerald-500/40 text-[11px]">
                                         <div class="text-[10px] font-black uppercase text-emerald-300 mb-1">✅ Grades Are 100% Safe</div>
-                                        <p>Job Skills never change your EGS <b>raw score</b>, Initial Rating, Term Grade, Final Grade, or charts. Bonus XP only boosts your Hunter XP &amp; Rank progression.</p>
+                                        <p>Job Skills never change your <b>Academic Grade</b> raw score, Initial Rating, Term Grade, Final Grade, or charts. Bonus XP only boosts your Hunter XP &amp; Rank progression.</p>
                                     </div>
                                 </div>`;
                         } else if (tab === 'skills') {
@@ -2542,7 +2543,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                                     <div class="p-2.5 rounded bg-gray-950 border border-gray-800"><b class="text-red-300">VS MODE</b> — Triggers automatically in <b>Classroom VS Mode</b> only when both sides stake at least <b>1 AP</b> (total pool ≥ 2 AP). Shields refund at most 1 staked AP on loss/quit.</div>
                                     <div class="p-2.5 rounded bg-gray-950 border border-gray-800"><b class="text-fuchsia-300">DUEL / PET</b> — Interacts with Pet Bond, feed bonuses, or daily Ranked Duel XP bonuses. Live <b>Pet Duel combat stats</b> stay 100% fair and unaffected!</div>
                                     <div class="p-2.5 rounded bg-gray-950 border border-gray-800"><b class="text-emerald-300">FATIGUE / GUILD</b> — Cleanses or weakens Tower <b>FATIGUE</b> debuffs or protects chosen guildmates automatically. Whole-guild effects cannot be stacked within 24h.</div>
-                                    <div class="p-2.5 rounded bg-gray-950 border border-gray-800"><b class="text-cyan-300">FORECAST / SCOUT</b> — Opens the self-service <b>Grade Target Calculator</b> or shows opponent win rate &amp; Pet counter hints in VS Mode (masked if target has <i>Shadow Cloak</i>).</div>
+                                    <div class="p-2.5 rounded bg-gray-950 border border-gray-800"><b class="text-cyan-300">FORECAST / SCOUT</b> — Opens the <b>Grade Target Calculator</b> or shows opponent win rate &amp; Pet counter hints in VS Mode (masked if target has <i>Shadow Cloak</i>).</div>
                                 </div>`;
                         } else {
                             body = `
@@ -2807,7 +2808,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                             <div class="w-full min-w-0">
                                 <div class="flex items-center justify-between gap-2 mb-2">
                                     <div class="text-[10px] text-gray-500 uppercase font-bold tracking-widest">🐾 Shadow Companion</div>
-                                    <button type="button" onclick="App.Pet.openGuidebook('basics')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-cyan-950/70 hover:bg-cyan-800/70 text-cyan-200 border border-cyan-500/50 transition-all cursor-pointer">📖 Guide</button>
+                                    <button type="button" onclick="App.Pet.openGuidebook('basics')" class="inline-flex items-center justify-center w-7 h-6 rounded-full text-xs bg-cyan-950/70 hover:bg-cyan-800/70 text-cyan-200 border border-cyan-500/50 transition-all cursor-pointer" title="Shadow Companion Guide" aria-label="Shadow Companion Guide">📖</button>
                                 </div>
                                 <div class="bg-gray-950/80 border border-gray-800 rounded-xl p-4 text-center relative overflow-hidden">
                                     <div class="flex justify-center items-center gap-2 mb-3 opacity-35">
@@ -2829,7 +2830,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                             <div class="w-full min-w-0">
                                 <div class="flex items-center justify-between gap-2 mb-2">
                                     <div class="text-[10px] text-cyan-400 uppercase font-bold tracking-widest">🐾 Shadow Companion</div>
-                                    <button type="button" onclick="App.Pet.openGuidebook('basics')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-cyan-950/70 hover:bg-cyan-800/70 text-cyan-200 border border-cyan-500/50 transition-all cursor-pointer">📖 Guide</button>
+                                    <button type="button" onclick="App.Pet.openGuidebook('basics')" class="inline-flex items-center justify-center w-7 h-6 rounded-full text-xs bg-cyan-950/70 hover:bg-cyan-800/70 text-cyan-200 border border-cyan-500/50 transition-all cursor-pointer" title="Shadow Companion Guide" aria-label="Shadow Companion Guide">📖</button>
                                 </div>
                                 <div class="bg-gradient-to-b from-blue-950/50 to-gray-950/90 border border-cyan-500/60 rounded-xl p-4 text-center shadow-[0_0_24px_rgba(0,180,255,0.2)]">
                                     <div class="flex justify-center items-center gap-2 mb-3">
@@ -2867,7 +2868,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                                 <div class="text-[10px] text-cyan-400 uppercase font-bold tracking-widest">🐾 Shadow Companion</div>
                                 <div class="flex items-center gap-2">
                                     <span class="text-[10px] font-mono hidden sm:inline" style="color:${info.color}">${info.auraName}</span>
-                                    <button type="button" onclick="App.Pet.openGuidebook('basics','${sp.id}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-cyan-950/70 hover:bg-cyan-800/70 text-cyan-200 border border-cyan-500/50 transition-all cursor-pointer">📖 Guide</button>
+                                    <button type="button" onclick="App.Pet.openGuidebook('basics','${sp.id}')" class="inline-flex items-center justify-center w-7 h-6 rounded-full text-xs bg-cyan-950/70 hover:bg-cyan-800/70 text-cyan-200 border border-cyan-500/50 transition-all cursor-pointer" title="Shadow Companion Guide" aria-label="Shadow Companion Guide">📖</button>
                                 </div>
                             </div>
                             <div class="bg-gray-950/90 border rounded-xl p-4 relative overflow-hidden" style="border-color:${info.color}99; box-shadow:0 0 24px ${info.color}26;">
@@ -3070,7 +3071,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                             <button type="button" onclick="App.Pet.closeModal()" class="absolute top-3 right-3 text-gray-400 hover:text-white bg-gray-800/80 hover:bg-red-600/80 rounded-full w-8 h-8 flex items-center justify-center">&times;</button>
                             <div class="text-center mb-4">
                                 <div class="system-header-box justify-center"><span class="system-bang-icon">!</span><span class="system-header-label text-xs">Life Energy Sacrifice</span></div>
-                                <div class="text-[11px] text-gray-300 mt-1">Feeding deducts <span class="text-amber-300 font-bold">Seasonal XP &amp; Lifetime XP</span>. Academic EGS grades stay 100% untouched.</div>
+                                <div class="text-[11px] text-gray-300 mt-1">Feeding deducts <span class="text-amber-300 font-bold">Seasonal XP &amp; Lifetime XP</span>. Academic Grades stay 100% untouched.</div>
                             </div>
                             <div class="grid grid-cols-2 gap-2 text-center mb-3 text-[10px] font-mono">
                                 <div class="bg-black/60 border border-gray-800 rounded p-2">
@@ -3335,7 +3336,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                             </div>` : ''}
 
                             <div class="grid grid-cols-2 gap-2">
-                                <button type="button" onclick="App.Pet.openGuidebook('skills','${sp.id}')" class="py-2 rounded text-[10px] font-bold uppercase tracking-wider bg-gray-800 hover:bg-gray-700 border border-gray-600 text-cyan-200 cursor-pointer">📖 Full Guidebook</button>
+                                <button type="button" onclick="App.Pet.openGuidebook('skills','${sp.id}')" class="py-2 rounded text-sm bg-gray-800 hover:bg-gray-700 border border-gray-600 text-cyan-200 cursor-pointer" title="Full Guidebook" aria-label="Full Guidebook">📖</button>
                                 <button type="button" onclick="App.Pet.closeModal()" class="py-2 rounded text-[10px] font-black uppercase tracking-wider bg-cyan-600 hover:bg-cyan-500 text-white cursor-pointer">Got It</button>
                             </div>
                         `);
@@ -3385,7 +3386,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                             </div>
                             <div class="bg-black/60 border border-gray-800 rounded-lg p-3">
                                 <div class="text-[10px] font-black text-blue-300 uppercase mb-1">2. Feeding XP (Life Energy)</div>
-                                <p class="text-[10px] text-gray-300">Tap <b class="text-white">Feed XP</b> to convert your own <b class="text-amber-300">Seasonal XP &amp; Lifetime XP</b> into Pet XP (1:1). A red warning appears before any Hunter Rank drop. <b class="text-emerald-300">Academic EGS grades are 100% untouched.</b></p>
+                                <p class="text-[10px] text-gray-300">Tap <b class="text-white">Feed XP</b> to convert your own <b class="text-amber-300">Seasonal XP &amp; Lifetime XP</b> into Pet XP (1:1). A red warning appears before any Hunter Rank drop. <b class="text-emerald-300">Academic Grades are 100% untouched.</b></p>
                             </div>
                             <div class="bg-black/60 border border-gray-800 rounded-lg p-3">
                                 <div class="text-[10px] font-black text-emerald-300 uppercase mb-1">3. Free Daily Pat &amp; Streak</div>
@@ -3515,7 +3516,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                                 <div class="text-[10px] text-gray-300 space-y-1">
                                     <div>• <b>Friendly Spar:</b> +3 Win / +1 Loss Pet XP (no Ranked Pts).</div>
                                     <div>• <b>Ranked Duel:</b> +25 Win / -10 Loss Pts (min 0), +8 / +3 Pet XP. Forfeit = -15 Pts.</div>
-                                    <div>• <b>Hunter Winner Rewards:</b> <b class="text-yellow-300">1st Ranked Win/day = +5 Hunter XP</b> (Seasonal &amp; Lifetime, EGS-safe), <b class="text-cyan-300">3-Win Streak = +1 AP</b> (once/day), plus <b class="text-amber-300">Top-3 / Veteran Duelist Badges</b>.</div>
+                                    <div>• <b>Hunter Winner Rewards:</b> <b class="text-yellow-300">1st Ranked Win/day = +5 Hunter XP</b> (Seasonal &amp; Lifetime, Academic Grade safe), <b class="text-cyan-300">3-Win Streak = +1 AP</b> (once/day), plus <b class="text-amber-300">Top-3 / Veteran Duelist Badges</b>.</div>
                                     <div>• <b>Anti-Win-Trade:</b> Early forfeit (&lt;2 turns) grants 0 Ranked reward to the winner; forfeiter still takes -15 Pts.</div>
                                     <div>• <b>Rank-Gap Scaling:</b> When Equalized is OFF, big upsets earn +45 Pts &amp; stomps earn +5 Pts.</div>
                                     <div>• <b>Daily Caps:</b> Max 5 rewarded duels/day per mode &amp; max 2 vs same opponent/day.</div>
@@ -3851,7 +3852,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         const c = document.getElementById('pet-duel-content');
                         c.innerHTML = `
                             <div class="system-panel rounded-sm p-5 relative">
-                                <button type="button" onclick="App.Pet.openGuidebook('duel')" class="absolute top-3 left-3 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[9px] font-bold uppercase tracking-wider bg-cyan-950/70 hover:bg-cyan-800/70 text-cyan-200 border border-cyan-500/50 cursor-pointer">📖 Guide</button>
+                                <button type="button" onclick="App.Pet.openGuidebook('duel')" class="absolute top-3 left-3 inline-flex items-center justify-center w-7 h-7 rounded-full text-xs bg-cyan-950/70 hover:bg-cyan-800/70 text-cyan-200 border border-cyan-500/50 cursor-pointer" title="Duel Guide" aria-label="Duel Guide">📖</button>
                                 <button type="button" onclick="App.PetDuel.hideOverlay()" class="absolute top-3 right-3 text-gray-400 hover:text-white bg-gray-800/80 hover:bg-red-600/80 rounded-full w-8 h-8 flex items-center justify-center">&times;</button>
                                 <div class="text-center mb-4">
                                     <div class="system-header-box justify-center"><span class="system-bang-icon">!</span><span class="system-header-label text-xs">Shadow Pet Duel</span></div>
