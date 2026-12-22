@@ -1,5 +1,6 @@
 <!--
 CHANGELOG:
+v2.4.4 - 2026-12-22 - Bug Fix - Active-Season-Only Quest Checklist: Fixed active term resolution to check both egs_active_term and current_quarter (e.g. T3 2026-2027), trimmed Term matching, filtered completed_quests by active term, and displayed the active season label without leaking older Term 1/2 quests.
 v2.4.3 - 2026-12-22 - Behavior Change - Consecutive Absence Warning: Removed Present streak reward pill/copy and replaced with escalating Consecutive Absence warning pill (shown only when absStreak > 0).
 v2.4.2 - 2026-12-22 - Safeguard - Weekend & Holiday Attendance Block: Disabled attendance submission and Gate check-in on Saturdays, Sundays, and teacher-configured holidays (attendance_holidays); shows clear No Class Today banner.
 v2.4.1 - 2026-12-22 - New Feature - Live Gate Check-In, Weak-Spot Coach & Missing Quests Checklist: Added teacher-gated Live Gate QR/4-digit check-in card (with Attendance Streak pill & auto +5 Pet Bond / 5-day +10 XP streak), 1-line plain-English Weak-Spot Coach (pure raw_score), and owner-only collapsible Active-Season Quests Checklist.
@@ -2714,6 +2715,17 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                 // --- WEAK-SPOT COACH & ACTIVE-SEASON MISSING QUESTS CHECKLIST (v2.4.1) ---
                 Coach: {
                     checklistOpen: false,
+                    getActiveTerm(settings) {
+                        const s = settings || (App.state.systemData && App.state.systemData.settings) || {};
+                        const d = String(s.egs_active_term || '').trim();
+                        if (d) return d;
+                        const q = String(s.current_quarter || '').toUpperCase();
+                        if (/\bT3\b|\bTERM\s*3\b|\bTHIRD\b|\bQ3\b|\b3RD\b/.test(q)) return '3';
+                        if (/\bT2\b|\bTERM\s*2\b|\bSECOND\b|\bQ2\b|\b2ND\b/.test(q)) return '2';
+                        if (/\bT1\b|\bTERM\s*1\b|\bFIRST\b|\bQ1\b|\b1ST\b/.test(q)) return '1';
+                        const m = q.match(/\b([123])\b/);
+                        return m ? m[1] : '1';
+                    },
                     esc(s) {
                         return App.Helpers && App.Helpers.escHtml ? App.Helpers.escHtml(String(s == null ? '' : s)) : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c]));
                     },
@@ -2744,19 +2756,25 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         }
 
                         if (!isOwner) return tipHtml;
-                        const term = String(settings.egs_active_term || '1');
+                        const term = this.getActiveTerm(settings);
+                        const seasonLabel = settings.current_quarter ? String(settings.current_quarter).trim() : ('Season ' + term);
                         const allQ = (App.state.systemData && App.state.systemData.quests) || [];
-                        const activeQ = allQ.filter(q => String(q.Term || '1') === term).slice().reverse();
-                        if (!activeQ.length) return tipHtml;
+                        const activeQ = allQ.filter(q => String(q.Term || '1').trim() === term).slice().reverse();
+                        if (!activeQ.length) {
+                            return tipHtml + `<div class="mb-3 px-3 py-2 rounded-lg bg-gray-900/70 border border-gray-800 flex items-center justify-between gap-2 text-[10px]"><span class="font-bold uppercase tracking-wider text-gray-400">📋 ${this.esc(seasonLabel)} Quest Checklist</span><span class="font-mono text-gray-500">0 Quests yet</span></div>`;
+                        }
 
                         const doneMap = {};
-                        (hunter.completed_quests || []).forEach(cq => { doneMap[String(cq.quest_id)] = cq; });
+                        (hunter.completed_quests || []).forEach(cq => {
+                            if (cq.term && String(cq.term).trim() !== term) return;
+                            doneMap[String(cq.quest_id)] = cq;
+                        });
                         const pendingCount = activeQ.filter(q => !doneMap[String(q.ID)]).length;
 
                         const listHtml = `
                         <div class="mb-3 rounded-lg bg-gray-900/90 border border-gray-800 overflow-hidden">
                             <button type="button" onclick="const b=document.getElementById('ht-quest-checklist-body');const a=document.getElementById('ht-quest-checklist-arr');App.Coach.checklistOpen=!App.Coach.checklistOpen;b.classList.toggle('hidden',!App.Coach.checklistOpen);a.textContent=App.Coach.checklistOpen?'▲':'▼';" class="w-full px-3 py-2 flex items-center justify-between gap-2 text-left cursor-pointer hover:bg-gray-800/60">
-                                <span class="text-[10px] font-bold uppercase tracking-wider text-gray-300">📋 Season ${this.esc(term)} Quest Checklist</span>
+                                <span class="text-[10px] font-bold uppercase tracking-wider text-gray-300">📋 ${this.esc(seasonLabel)} Quest Checklist</span>
                                 <span class="flex items-center gap-2">
                                     <span class="px-1.5 py-0.5 rounded text-[9px] font-mono ${pendingCount > 0 ? 'bg-amber-500/20 border border-amber-400/50 text-amber-200' : 'bg-emerald-500/20 border border-emerald-400/50 text-emerald-200'}">${pendingCount > 0 ? pendingCount + ' Pending' : 'All Done!'}</span>
                                     <span id="ht-quest-checklist-arr" class="text-[9px] text-gray-500">${this.checklistOpen ? '▲' : '▼'}</span>
@@ -2807,7 +2825,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         return y + '-' + m + '-' + da;
                     },
                     getActiveTerm() {
-                        return String(((App.state.systemData && App.state.systemData.settings) || {}).egs_active_term || '1');
+                        return App.Coach ? App.Coach.getActiveTerm() : String(((App.state.systemData && App.state.systemData.settings) || {}).egs_active_term || '1');
                     },
                     getPendingQueue() {
                         try { const q = JSON.parse(localStorage.getItem(this.QUEUE_KEY) || '[]'); return Array.isArray(q) ? q : []; } catch (e) { return []; }
@@ -3109,7 +3127,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         const settings = (App.state.systemData && App.state.systemData.settings) || {};
                         const evalOn = String(settings.assistant_quest_eval || 'false').toLowerCase() === 'true';
                         const allQ = (App.state.systemData && App.state.systemData.quests) || [];
-                        const activeQ = allQ.filter(q => String(q.Term || '1') === term).slice().reverse();
+                        const activeQ = allQ.filter(q => String(q.Term || '1').trim() === term).slice().reverse();
                         const roster = this.getSectionHunters(this.curSection);
 
                         if (this.activeQuestId) {
