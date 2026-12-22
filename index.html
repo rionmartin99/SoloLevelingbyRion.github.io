@@ -1,5 +1,6 @@
 <!--
 CHANGELOG:
+v2.5.2 - 2026-12-22 - UI Polish - Cleaner Certificate Layout: Removed the dark badge pill above Awarded To on certificates (SVG badges remain on Hunter License & Profile header).
 v2.5.1 - 2026-12-22 - Visual Overhaul - Luxury Wavy Gold Certificates & Custom SVG Badges: Upgraded live certificates with silky multi-layered wavy SVG ribbons & double metallic gold trim (removed Official Seal label), and replaced emoji badges with crisp gold-rimmed faceted SVG shield/medal emblems across Certificates, Hunter License (PNG export included), and Profile header.
 v2.5.0 - 2026-12-22 - New Feature - Certificate Accent Themes & Show-Off License Badges: Upgraded certificates with category-colored accents & badge seals, added owner-only 'Show on License (Max 3)' toggle backed by setDisplayBadges, and displayed equipped badges on both Hunter License (PNG export included) and Profile header.
 v2.4.4 - 2026-12-22 - Bug Fix - Active-Season-Only Quest Checklist: Fixed active term resolution to check both egs_active_term and current_quarter (e.g. T3 2026-2027), trimmed Term matching, filtered completed_quests by active term, and displayed the active season label without leaking older Term 1/2 quests.
@@ -7536,8 +7537,6 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                                         </div>
 
                                         <h2 class="cinzel text-2xl md:text-4xl font-black text-slate-900 mb-4 tracking-wide leading-tight">${App.Helpers.escHtml(c.title)}</h2>
-
-                                        <div class="flex justify-center mb-5">${App.Profile.renderBadgePillHtml(bm, false)}</div>
 
                                         <div class="text-slate-500 font-mono text-[9px] md:text-[11px] uppercase tracking-[0.3em] mb-1.5">Awarded To</div>
                                         <h1 class="cinzel text-3xl md:text-5xl font-black tracking-tight mb-5 leading-tight" style="color:${bm.color}; text-shadow: 0 1px 0 rgba(212,175,55,0.28);">${App.Helpers.escHtml(String(hunter.Name || '').toUpperCase())}</h1>
