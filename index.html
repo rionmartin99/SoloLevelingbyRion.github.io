@@ -1,5 +1,6 @@
 <!--
 CHANGELOG:
+v2.4.2 - 2026-12-22 - Safeguard - Weekend & Holiday Attendance Block: Disabled attendance submission and Gate check-in on Saturdays, Sundays, and teacher-configured holidays (attendance_holidays); shows clear No Class Today banner.
 v2.4.1 - 2026-12-22 - New Feature - Live Gate Check-In, Weak-Spot Coach & Missing Quests Checklist: Added teacher-gated Live Gate QR/4-digit check-in card (with Attendance Streak pill & auto +5 Pet Bond / 5-day +10 XP streak), 1-line plain-English Weak-Spot Coach (pure raw_score), and owner-only collapsible Active-Season Quests Checklist.
 v2.4.0 - 2026-12-22 - New Feature - Integrated Assistant Duty & Attendance: Added teacher-gated Assistant Duty card/modal (visible ONLY when logged in and IsAssistant is true) with absent-only fast P/A/L/E roster, offline localStorage sync queue, daily +10 Pet XP reward feedback (+3 Hunter XP if no Pet), and active-season-only Quests tab with optional teacher-toggled rubric evaluation.
 v2.3.5 - 2026-12-22 - Enhancement - Pet Duel Invite Scout Pill: Extended Ranger's Combat Scout pill into the Incoming Pet Duel Challenge popup showing the challenger's seasonal Pet Duel W/L, win rate %, and Pet archetype counter hint (masked by Assassin's Shadow Cloak).
@@ -2176,6 +2177,16 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         }
                         return null;
                     },
+                    getDateClosedReason(dateStr) {
+                        const s = String(dateStr || '').slice(0, 10);
+                        if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
+                        const d = new Date(s + 'T12:00:00Z');
+                        if (!isNaN(d.getTime()) && (d.getUTCDay() === 0 || d.getUTCDay() === 6)) return 'weekend';
+                        const raw = String(((App.state.systemData && App.state.systemData.settings) || {}).attendance_holidays || '');
+                        const list = raw.split(/[\s,;]+/).map(x => x.trim()).filter(Boolean);
+                        if (list.includes(s)) return 'holiday';
+                        return null;
+                    },
                     getActiveTerm() {
                         return String((App.state.systemData && App.state.systemData.settings && App.state.systemData.settings.egs_active_term) || '1');
                     },
@@ -3012,6 +3023,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                                 </div>
                                 <div class="text-[9px] font-mono text-slate-400">Everyone defaults to <b class="text-emerald-300">P</b>. Only tap absent classmates.${penalty > 0 ? ` · Absent: <b class="text-red-300">-${penalty} XP</b>` : ''}</div>
                             </div>
+                            ${this.getDateClosedReason(this.curDate) ? `<div class="px-3 py-2 rounded-lg bg-indigo-950/60 border border-indigo-400/50 text-indigo-200 text-[11px] font-mono text-center">📅 <b>No attendance required</b> — ${this.getDateClosedReason(this.curDate)==='weekend'?'Weekend (Saturday/Sunday)':'Holiday / No-Class Day'}. Streaks are preserved automatically!</div>` : ''}
                             ${this.alreadySaved ? `<div class="px-3 py-1.5 rounded-lg bg-cyan-950/50 border border-cyan-500/40 text-cyan-200 text-[10px] font-mono">Already submitted for this date — saving will update existing records.</div>` : ''}
                             ${roster.length === 0 ? '<div class="py-10 text-center text-xs text-slate-500 font-mono">No students found in this section.</div>' : renderGroup('Male', groups.Male) + renderGroup('Female', groups.Female) + renderGroup('Other', groups.Other)}
                         `;
@@ -3026,10 +3038,12 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                                 <span class="text-amber-300">${c.L}L</span>
                                 <span class="text-sky-300">${c.E}E</span>
                             </div>
-                            <button id="asst-submit-btn" type="button" onclick="App.Assistant.submitAttendance()" class="px-4 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-[11px] font-black uppercase tracking-wider shadow cursor-pointer active:scale-95 transition">Submit Attendance</button>
+                            ${this.getDateClosedReason(this.curDate) ? `<span class="px-3 py-2 rounded-xl bg-slate-800 border border-slate-600 text-slate-300 text-[10px] font-black uppercase">Blocked (${this.getDateClosedReason(this.curDate)==='weekend'?'Weekend':'Holiday'})</span>` : `<button id="asst-submit-btn" type="button" onclick="App.Assistant.submitAttendance()" class="px-4 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-[11px] font-black uppercase tracking-wider shadow cursor-pointer active:scale-95 transition">Submit Attendance</button>`}
                         </div>`;
                     },
                     async submitAttendance() {
+                        const closed = this.getDateClosedReason(this.curDate);
+                        if (closed) return App.UI.showToast(closed === 'weekend' ? 'Attendance is closed on weekends.' : 'Attendance is closed on holidays.', true);
                         const btn = document.getElementById('asst-submit-btn');
                         if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
                         const roster = this.getSectionHunters(this.curSection);
