@@ -1,5 +1,6 @@
 <!--
 CHANGELOG:
+v2.5.4 - 2026-12-22 - Critical Hotfix - Fixed Blank Assistant Attendance Tab: Moved getDateClosedReason() onto App.Assistant (was misplaced in App.JobSkills, throwing TypeError before rendering the attendance roster).
 v2.5.3 - 2026-12-22 - Performance - Instant Assistant Attendance Load: Renders section roster immediately (0ms) from local data/cache while syncing existing server records in the background without overwriting user taps.
 v2.5.2 - 2026-12-22 - UI Polish - Cleaner Certificate Layout: Removed the dark badge pill above Awarded To on certificates (SVG badges remain on Hunter License & Profile header).
 v2.5.1 - 2026-12-22 - Visual Overhaul - Luxury Wavy Gold Certificates & Custom SVG Badges: Upgraded live certificates with silky multi-layered wavy SVG ribbons & double metallic gold trim (removed Official Seal label), and replaced emoji badges with crisp gold-rimmed faceted SVG shield/medal emblems across Certificates, Hunter License (PNG export included), and Profile header.
@@ -2184,16 +2185,6 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         }
                         return null;
                     },
-                    getDateClosedReason(dateStr) {
-                        const s = String(dateStr || '').slice(0, 10);
-                        if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
-                        const d = new Date(s + 'T12:00:00Z');
-                        if (!isNaN(d.getTime()) && (d.getUTCDay() === 0 || d.getUTCDay() === 6)) return 'weekend';
-                        const raw = String(((App.state.systemData && App.state.systemData.settings) || {}).attendance_holidays || '');
-                        const list = raw.split(/[\s,;]+/).map(x => x.trim()).filter(Boolean);
-                        if (list.includes(s)) return 'holiday';
-                        return null;
-                    },
                     getActiveTerm() {
                         return String((App.state.systemData && App.state.systemData.settings && App.state.systemData.settings.egs_active_term) || '1');
                     },
@@ -2828,6 +2819,16 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         const d = new Date();
                         const y = d.getFullYear(), m = String(d.getMonth() + 1).padStart(2, '0'), da = String(d.getDate()).padStart(2, '0');
                         return y + '-' + m + '-' + da;
+                    },
+                    getDateClosedReason(dateStr) {
+                        const s = String(dateStr || '').slice(0, 10);
+                        if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
+                        const d = new Date(s + 'T12:00:00Z');
+                        if (!isNaN(d.getTime()) && (d.getUTCDay() === 0 || d.getUTCDay() === 6)) return 'weekend';
+                        const raw = String(((App.state.systemData && App.state.systemData.settings) || {}).attendance_holidays || '');
+                        const list = raw.split(/[\s,;]+/).map(x => x.trim()).filter(Boolean);
+                        if (list.includes(s)) return 'holiday';
+                        return null;
                     },
                     getActiveTerm() {
                         return App.Coach ? App.Coach.getActiveTerm() : String(((App.state.systemData && App.state.systemData.settings) || {}).egs_active_term || '1');
