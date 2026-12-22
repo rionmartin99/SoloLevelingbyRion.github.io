@@ -1,5 +1,6 @@
 <!--
 CHANGELOG:
+v2.5.3 - 2026-12-22 - Performance - Instant Assistant Attendance Load: Renders section roster immediately (0ms) from local data/cache while syncing existing server records in the background without overwriting user taps.
 v2.5.2 - 2026-12-22 - UI Polish - Cleaner Certificate Layout: Removed the dark badge pill above Awarded To on certificates (SVG badges remain on Hunter License & Profile header).
 v2.5.1 - 2026-12-22 - Visual Overhaul - Luxury Wavy Gold Certificates & Custom SVG Badges: Upgraded live certificates with silky multi-layered wavy SVG ribbons & double metallic gold trim (removed Official Seal label), and replaced emoji badges with crisp gold-rimmed faceted SVG shield/medal emblems across Certificates, Hunter License (PNG export included), and Profile header.
 v2.5.0 - 2026-12-22 - New Feature - Certificate Accent Themes & Show-Off License Badges: Upgraded certificates with category-colored accents & badge seals, added owner-only 'Show on License (Max 3)' toggle backed by setDisplayBadges, and displayed equipped badges on both Hunter License (PNG export included) and Profile header.
@@ -2940,41 +2941,73 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         </div>`;
                         if (this.activeTab === 'quests') this.renderQuestsTab();
                     },
+                    _attCacheKey(sec, dateStr) {
+                        return 'ht_att_snap_' + String(sec || '') + '_' + String(dateStr || '');
+                    },
+                    _saveAttSnap(sec, dateStr) {
+                        try { localStorage.setItem(this._attCacheKey(sec, dateStr), JSON.stringify({ statuses: this.statuses, notes: this.notes, alreadySaved: this.alreadySaved, ts: Date.now() })); } catch (e) {}
+                    },
                     async loadAttendanceForDate(dateStr) {
                         this.curDate = dateStr || this.getTodayStr();
-                        const body = document.getElementById('asst-modal-body');
-                        if (body) body.innerHTML = `<div class="py-10 text-center text-xs font-mono text-cyan-300 animate-pulse">Loading attendance for ${this.esc(this.curDate)}...</div>`;
-                        const roster = this.getSectionHunters(this.curSection);
+                        const reqDate = this.curDate;
+                        const reqSec = this.curSection;
+                        const roster = this.getSectionHunters(reqSec);
                         this.statuses = {};
                         this.notes = {};
                         this.alreadySaved = false;
+                        this._dirty = false;
+                        this._syncingAtt = true;
                         roster.forEach(h => { this.statuses[h.ID] = 'P'; this.notes[h.ID] = ''; });
 
+                        // Instant 0ms restore from last local snapshot or pending offline queue
                         try {
-                            const url = `${API_URL}?op=getAttendance&hunterId=${encodeURIComponent(App.state.currentHunterId)}&sessionToken=${encodeURIComponent(App.API.getSessionToken())}&section=${encodeURIComponent(this.curSection)}&date=${encodeURIComponent(this.curDate)}&term=${encodeURIComponent(this.getActiveTerm())}&_t=${Date.now()}`;
+                            const snapRaw = localStorage.getItem(this._attCacheKey(reqSec, reqDate));
+                            if (snapRaw) {
+                                const snap = JSON.parse(snapRaw);
+                                if (snap && snap.statuses) {
+                                    this.alreadySaved = Boolean(snap.alreadySaved);
+                                    Object.keys(snap.statuses).forEach(k => { if (this.statuses[k] !== undefined) this.statuses[k] = snap.statuses[k]; });
+                                    Object.keys(snap.notes || {}).forEach(k => { if (this.notes[k] !== undefined) this.notes[k] = snap.notes[k]; });
+                                }
+                            }
+                        } catch (e) {}
+                        const queued = this.getPendingQueue().find(q => q.date === reqDate && q.section === reqSec);
+                        if (queued && Array.isArray(queued.records)) {
+                            queued.records.forEach(r => { if (this.statuses[r.hunterId] !== undefined) { this.statuses[r.hunterId] = r.status; this.notes[r.hunterId] = r.note || ''; } });
+                        }
+
+                        // RENDER IMMEDIATELY (0ms)!
+                        this.renderAttendanceTab();
+
+                        // Sync authoritative server state in background without blocking!
+                        try {
+                            const url = `${API_URL}?op=getAttendance&hunterId=${encodeURIComponent(App.state.currentHunterId)}&sessionToken=${encodeURIComponent(App.API.getSessionToken())}&section=${encodeURIComponent(reqSec)}&date=${encodeURIComponent(reqDate)}&term=${encodeURIComponent(this.getActiveTerm())}&_t=${Date.now()}`;
                             const res = await fetch(url);
                             const data = await res.json();
-                            if (data && data.status === 'success' && Array.isArray(data.records) && data.records.length > 0) {
-                                this.alreadySaved = true;
-                                data.records.forEach(r => {
-                                    if (this.statuses[r.hunterId] !== undefined) {
-                                        this.statuses[r.hunterId] = r.status || 'P';
-                                        this.notes[r.hunterId] = r.note || '';
-                                    }
-                                });
-                            } else if (data && data.status === 'forbidden') {
+                            if (this.curDate !== reqDate || this.curSection !== reqSec) return;
+                            this._syncingAtt = false;
+                            if (data && data.status === 'forbidden') {
+                                const body = document.getElementById('asst-modal-body');
                                 if (body) body.innerHTML = `<div class="p-6 text-center text-red-400 text-xs font-mono">${this.esc(data.message)}</div>`;
                                 return;
                             }
-                        } catch (e) {
-                            // Offline: check pending queue first
-                            const match = this.getPendingQueue().find(q => q.date === this.curDate && q.section === this.curSection);
-                            if (match && Array.isArray(match.records)) {
-                                match.records.forEach(r => { this.statuses[r.hunterId] = r.status; this.notes[r.hunterId] = r.note || ''; });
+                            if (data && data.status === 'success' && Array.isArray(data.records) && data.records.length > 0) {
+                                this.alreadySaved = true;
+                                if (!this._dirty) {
+                                    data.records.forEach(r => {
+                                        if (this.statuses[r.hunterId] !== undefined) {
+                                            this.statuses[r.hunterId] = r.status || 'P';
+                                            this.notes[r.hunterId] = r.note || '';
+                                        }
+                                    });
+                                    this._saveAttSnap(reqSec, reqDate);
+                                }
                             }
-                            if (window.App && App.UI) App.UI.showToast('Offline mode: you can still mark & queue attendance.');
+                            if (this.activeTab === 'attendance') this.renderAttendanceTab(true);
+                        } catch (e) {
+                            this._syncingAtt = false;
+                            if (this.activeTab === 'attendance') this.renderAttendanceTab(true);
                         }
-                        this.renderAttendanceTab();
                     },
                     getCounts() {
                         const c = { P: 0, A: 0, L: 0, E: 0 };
@@ -2982,16 +3015,19 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         return c;
                     },
                     toggleAbsent(hid) {
+                        this._dirty = true;
                         this.statuses[hid] = this.statuses[hid] === 'A' ? 'P' : 'A';
                         this.updateRowUI(hid);
                     },
                     cycleStatus(hid) {
+                        this._dirty = true;
                         const order = ['P', 'A', 'L', 'E'];
                         const idx = order.indexOf(this.statuses[hid] || 'P');
                         this.statuses[hid] = order[(idx + 1) % order.length];
                         this.updateRowUI(hid);
                     },
                     setNote(hid, val) {
+                        this._dirty = true;
                         this.notes[hid] = String(val || '').slice(0, 120);
                     },
                     updateRowUI(hid) {
@@ -3048,6 +3084,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                                 <div class="text-[9px] font-mono text-slate-400">Everyone defaults to <b class="text-emerald-300">P</b>. Only tap absent classmates.${penalty > 0 ? ` · Absent: <b class="text-red-300">-${penalty} XP</b>` : ''}</div>
                             </div>
                             ${this.getDateClosedReason(this.curDate) ? `<div class="px-3 py-2 rounded-lg bg-indigo-950/60 border border-indigo-400/50 text-indigo-200 text-[11px] font-mono text-center">📅 <b>No attendance required</b> — ${this.getDateClosedReason(this.curDate)==='weekend'?'Weekend (Saturday/Sunday)':'Holiday / No-Class Day'}. No penalty on non-class days.</div>` : ''}
+                            ${this._syncingAtt ? `<div class="px-3 py-1 rounded-lg bg-slate-900 border border-cyan-500/30 text-cyan-300 text-[9px] font-mono">⏳ Checking saved records in background...</div>` : ''}
                             ${this.alreadySaved ? `<div class="px-3 py-1.5 rounded-lg bg-cyan-950/50 border border-cyan-500/40 text-cyan-200 text-[10px] font-mono">Already submitted for this date — saving will update existing records.</div>` : ''}
                             ${roster.length === 0 ? '<div class="py-10 text-center text-xs text-slate-500 font-mono">No students found in this section.</div>' : renderGroup('Male', groups.Male) + renderGroup('Female', groups.Female) + renderGroup('Other', groups.Other)}
                         `;
@@ -3077,6 +3114,8 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                             const res = await App.API.postAction('recordAttendance', payload);
                             if (res && res.status === 'success') {
                                 this.alreadySaved = true;
+                                this._dirty = false;
+                                this._saveAttSnap(this.curSection, this.curDate);
                                 // Remove any matching pending item
                                 const q = this.getPendingQueue().filter(x => !(x.date === this.curDate && x.section === this.curSection));
                                 this.savePendingQueue(q);
