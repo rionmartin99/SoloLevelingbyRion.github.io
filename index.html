@@ -1,5 +1,6 @@
 <!--
 CHANGELOG:
+v2.6.0 - 2026-12-24 - New Feature - Academic Recovery Support (Owner-Only): Upgraded Weak-Spot Coach with a positive Personal Gate Target bar (75%/85%/90%), weight-sorted Season Quest Checklist (missing PT 50% -> EX 30% -> WW 20% -> Ongoing -> Done), and a private Peer-to-Peer Tutorial nudge for learners under 75% (raw_score 100% pure).
 v2.5.8 - 2026-12-23 - UX Polish - Submit Loading Feedback: Added spinning SVG loader, disabled lock, and status text on both Attendance Submit and Quest Commit Scores buttons inside Assistant Duty.
 v2.5.7 - 2026-12-23 - UI Polish - Fixed literal section template string in empty Attendance message and disabled Submit button when roster is empty.
 v2.5.6 - 2026-12-23 - Fix - Ongoing Repeatable Quests Visible: Shows active-season quests PLUS ongoing Repeatable quests (labeled ♾️ Ongoing) inside both Assistant Duty Quests and the Season Quest Checklist, while keeping past one-time quests hidden.
@@ -2727,41 +2728,85 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         return m ? m[1] : '1';
                     },
                     esc(s) {
-                        return App.Helpers && App.Helpers.escHtml ? App.Helpers.escHtml(String(s == null ? '' : s)) : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c]));
+                        return App.Helpers && App.Helpers.escHtml ? App.Helpers.escHtml(String(s == null ? '' : s)) : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+                    },
+                    catMeta(cat, w) {
+                        const c = String(cat || '').toUpperCase();
+                        if (c === 'SKILLS') return { rank: 1, tag: 'PT ' + Math.round((w.pt || 0.5) * 100) + '%', cls: 'text-rose-300 bg-rose-950/60 border-rose-500/40' };
+                        if (c === 'WISDOM') return { rank: 2, tag: 'EX ' + Math.round((w.ex || 0.3) * 100) + '%', cls: 'text-amber-300 bg-amber-950/60 border-amber-500/40' };
+                        if (c === 'KNOWLEDGE') return { rank: 3, tag: 'WW ' + Math.round((w.ww || 0.2) * 100) + '%', cls: 'text-sky-300 bg-sky-950/60 border-sky-500/40' };
+                        return { rank: 4, tag: 'SIDE', cls: 'text-emerald-300 bg-emerald-950/60 border-emerald-500/40' };
                     },
                     renderCoachAndChecklist(hunter) {
                         const settings = (App.state.systemData && App.state.systemData.settings) || {};
                         if (String(settings.student_coach_enabled || 'true').toLowerCase() === 'false') return '';
                         if (!hunter) return '';
                         const isOwner = Boolean(App.state.isLoggedIn && App.state.currentHunterId && String(App.state.currentHunterId) === String(hunter.ID));
+                        if (!isOwner) return ''; // All academic recovery & checklist cues strictly owner-only!
+
                         const stats = App.Helpers.getCategoryStats(hunter);
                         const w = App.Helpers.getEgsWeights();
+                        const rating = Number(App.Helpers.calculateRating(hunter) || 0);
+                        const hasScores = (Number(stats.knowledge) > 0 || Number(stats.skills) > 0 || Number(stats.wisdom) > 0);
                         const cats = [
                             { label: 'Written Works', val: Number(stats.knowledge) || 0, wt: w.ww },
                             { label: 'Performance Tasks', val: Number(stats.skills) || 0, wt: w.pt },
                             { label: 'Exams', val: Number(stats.wisdom) || 0, wt: w.ex }
                         ].filter(c => c.val > 0);
 
+                        // 1. Personal Gate Target bar (positive, non-shaming!)
+                        let gateHtml = '';
+                        if (hasScores) {
+                            let target = 75, title = 'Clear the Gate: 75%', barCls = 'from-amber-500 to-emerald-400', note = 'Passing target — start with highest-weight missing tasks.';
+                            if (rating >= 90) {
+                                target = 100; title = 'With Honors Pace (90%+)'; barCls = 'from-emerald-400 to-yellow-300'; note = 'Keep steady across all categories!';
+                            } else if (rating >= 85) {
+                                target = 90; title = 'Honors Gate: 90%'; barCls = 'from-blue-500 to-yellow-400'; note = 'Just +' + (90 - rating).toFixed(1) + ' pts away from With Honors!';
+                            } else if (rating >= 75) {
+                                target = 85; title = 'Next Milestone: 85%'; barCls = 'from-cyan-500 to-emerald-400'; note = 'Only +' + (85 - rating).toFixed(1) + ' pts to reach Very Satisfactory.';
+                            } else {
+                                note = 'Only +' + (75 - rating).toFixed(1) + ' pts to pass — you can catch up!';
+                            }
+                            const pct = Math.max(4, Math.min(100, Math.round((rating / target) * 100)));
+                            gateHtml = `<div class="mb-2.5 p-2.5 rounded-lg bg-slate-900/90 border border-slate-700/80">
+                                <div class="flex items-center justify-between text-[10px] mb-1">
+                                    <span class="font-bold text-white">🎯 ${this.esc(title)}</span>
+                                    <span class="font-mono text-cyan-300">${rating.toFixed(1)}% / ${target}%</span>
+                                </div>
+                                <div class="h-2 bg-black/70 rounded-full overflow-hidden border border-slate-700">
+                                    <div class="h-full bg-gradient-to-r ${barCls} transition-all" style="width:${pct}%"></div>
+                                </div>
+                                <div class="text-[9px] text-slate-400 mt-1">${this.esc(note)}</div>
+                            </div>`;
+                        }
+
+                        // 2. Weak-Spot Focus Tip
                         let tipHtml = '';
                         if (cats.length > 0) {
                             const lowest = cats.reduce((a, b) => (a.val < b.val ? a : b));
                             const highest = cats.reduce((a, b) => (a.val > b.val ? a : b));
                             if (lowest.val >= 90) {
-                                tipHtml = `<div class="mb-3 px-3 py-2 rounded-lg bg-emerald-950/30 border border-emerald-500/30 text-[10px] text-emerald-200 leading-snug">🔥 <b>All categories strong (90%+)!</b> Keep steady to lock in Honors.</div>`;
+                                tipHtml = `<div class="mb-2.5 px-3 py-2 rounded-lg bg-emerald-950/30 border border-emerald-500/30 text-[10px] text-emerald-200 leading-snug">🔥 <b>All categories strong (90%+)!</b> Keep steady to lock in Honors.</div>`;
                             } else {
                                 const gap = Math.round(highest.val - lowest.val);
                                 const pctW = Math.round((lowest.wt || 0) * 100);
-                                tipHtml = `<div class="mb-3 px-3 py-2 rounded-lg bg-cyan-950/30 border border-cyan-500/30 text-[10px] text-cyan-100 leading-snug">💡 <b>Focus Tip:</b> ${this.esc(lowest.label)} (${lowest.val.toFixed(0)}%, ${pctW}% weight) is your biggest opportunity${gap >= 5 ? ` — ${gap} pts behind ${this.esc(highest.label)}` : ''}.</div>`;
+                                tipHtml = `<div class="mb-2.5 px-3 py-2 rounded-lg bg-cyan-950/30 border border-cyan-500/30 text-[10px] text-cyan-100 leading-snug">💡 <b>Focus Tip:</b> ${this.esc(lowest.label)} (${lowest.val.toFixed(0)}%, ${pctW}% weight) is your biggest jump${gap >= 5 ? ` — ${gap} pts behind ${this.esc(highest.label)}` : ''}.</div>`;
                             }
                         }
 
-                        if (!isOwner) return tipHtml;
+                        // 3. Private Peer-Tutorial Nudge when below 75%
+                        let nudgeHtml = '';
+                        if (hasScores && rating < 75) {
+                            nudgeHtml = `<div class="mb-2.5 px-3 py-2 rounded-lg bg-indigo-950/40 border border-indigo-500/40 text-[10px] text-indigo-100 leading-snug">🤝 <b>Need a hand?</b> Join the <b>Peer-to-Peer Tutorial Session</b> side quest or ask your teacher for a quick review buddy — zero judgment, real progress.</div>`;
+                        }
+
+                        // 4. Weight-Sorted Active-Season + Ongoing Repeatable Quest Checklist
                         const term = this.getActiveTerm(settings);
                         const seasonLabel = settings.current_quarter ? String(settings.current_quarter).trim() : ('Season ' + term);
                         const allQ = (App.state.systemData && App.state.systemData.quests) || [];
-                        const activeQ = allQ.filter(q => String(q.Term || '1').trim() === term || q.Repeatable === true || String(q.Repeatable || '').toLowerCase() === 'true').slice().reverse();
+                        const activeQ = allQ.filter(q => String(q.Term || '1').trim() === term || q.Repeatable === true || String(q.Repeatable || '').toLowerCase() === 'true');
                         if (!activeQ.length) {
-                            return tipHtml + `<div class="mb-3 px-3 py-2 rounded-lg bg-gray-900/70 border border-gray-800 flex items-center justify-between gap-2 text-[10px]"><span class="font-bold uppercase tracking-wider text-gray-400">📋 ${this.esc(seasonLabel)} Quest Checklist</span><span class="font-mono text-gray-500">0 Quests yet</span></div>`;
+                            return gateHtml + tipHtml + nudgeHtml + `<div class="mb-3 px-3 py-2 rounded-lg bg-gray-900/70 border border-gray-800 flex items-center justify-between gap-2 text-[10px]"><span class="font-bold uppercase tracking-wider text-gray-400">📋 ${this.esc(seasonLabel)} Quest Checklist</span><span class="font-mono text-gray-500">0 Quests yet</span></div>`;
                         }
 
                         const doneMap = {};
@@ -2769,29 +2814,41 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                             if (cq.term && String(cq.term).trim() !== term) return;
                             doneMap[String(cq.quest_id)] = cq;
                         });
+                        const sortedQ = [...activeQ].sort((a, b) => {
+                            const da = doneMap[String(a.ID)] ? 1 : 0;
+                            const db = doneMap[String(b.ID)] ? 1 : 0;
+                            if (da !== db) return da - db; // Missing FIRST!
+                            return this.catMeta(a.Category, w).rank - this.catMeta(b.Category, w).rank; // PT -> EX -> WW -> Side!
+                        });
                         const pendingCount = activeQ.filter(q => !doneMap[String(q.ID)]).length;
 
                         const listHtml = `
                         <div class="mb-3 rounded-lg bg-gray-900/90 border border-gray-800 overflow-hidden">
                             <button type="button" onclick="const b=document.getElementById('ht-quest-checklist-body');const a=document.getElementById('ht-quest-checklist-arr');App.Coach.checklistOpen=!App.Coach.checklistOpen;b.classList.toggle('hidden',!App.Coach.checklistOpen);a.textContent=App.Coach.checklistOpen?'▲':'▼';" class="w-full px-3 py-2 flex items-center justify-between gap-2 text-left cursor-pointer hover:bg-gray-800/60">
-                                <span class="text-[10px] font-bold uppercase tracking-wider text-gray-300">📋 ${this.esc(seasonLabel)} Quest Checklist</span>
+                                <span class="text-[10px] font-bold uppercase tracking-wider text-gray-300">📋 ${this.esc(seasonLabel)} Priority Checklist</span>
                                 <span class="flex items-center gap-2">
                                     <span class="px-1.5 py-0.5 rounded text-[9px] font-mono ${pendingCount > 0 ? 'bg-amber-500/20 border border-amber-400/50 text-amber-200' : 'bg-emerald-500/20 border border-emerald-400/50 text-emerald-200'}">${pendingCount > 0 ? pendingCount + ' Pending' : 'All Done!'}</span>
                                     <span id="ht-quest-checklist-arr" class="text-[9px] text-gray-500">${this.checklistOpen ? '▲' : '▼'}</span>
                                 </span>
                             </button>
-                            <div id="ht-quest-checklist-body" class="${this.checklistOpen ? '' : 'hidden'} border-t border-gray-800 divide-y divide-gray-800/70 max-h-52 overflow-y-auto">
-                                ${activeQ.map(q => {
+                            <div id="ht-quest-checklist-body" class="${this.checklistOpen ? '' : 'hidden'} border-t border-gray-800 divide-y divide-gray-800/70 max-h-56 overflow-y-auto">
+                                ${sortedQ.map(q => {
                                     const d = doneMap[String(q.ID)];
                                     const sc = d ? (d.raw_score !== undefined ? d.raw_score : (d.total_xp || 0)) : null;
+                                    const cm = this.catMeta(q.Category, w);
+                                    const isRep = q.Repeatable === true || String(q.Repeatable || '').toLowerCase() === 'true';
                                     return `<div class="px-3 py-2 flex items-center justify-between gap-2 text-[10px]">
-                                        <span class="truncate ${d ? 'text-gray-400' : 'text-white font-semibold'}">${d ? '✅' : '⏳'} ${this.esc(q.Title)}${(q.Repeatable===true||String(q.Repeatable||'').toLowerCase()==='true')?' <span class="text-emerald-400 text-[8px] font-mono">♾️</span>':''}</span>
-                                        <span class="shrink-0 font-mono ${d ? 'text-emerald-300' : 'text-amber-300'}">${d ? `${sc}/${Number(q.TotalXP)||0}` : 'Pending'}</span>
+                                        <div class="min-w-0 flex items-center gap-1.5">
+                                            <span>${d ? '✅' : '⏳'}</span>
+                                            <span class="shrink-0 px-1 py-0.5 rounded border text-[7.5px] font-mono ${cm.cls}">${cm.tag}</span>
+                                            <span class="truncate ${d ? 'text-gray-400' : 'text-white font-semibold'}">${this.esc(q.Title)}${isRep ? ' <span class="text-emerald-400 text-[8px] font-mono">♾️</span>' : ''}</span>
+                                        </div>
+                                        <span class="shrink-0 font-mono ${d ? 'text-emerald-300' : 'text-amber-300'}">${d ? `${sc}/${Number(q.TotalXP)||0}` : 'Missing'}</span>
                                     </div>`;
                                 }).join('')}
                             </div>
                         </div>`;
-                        return tipHtml + listHtml;
+                        return gateHtml + tipHtml + nudgeHtml + listHtml;
                     }
                 },
 

@@ -1,20 +1,21 @@
 /*
 CHANGELOG:
-v1.0.42 - 2026-12-23 - UX Polish - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v2.5.8 for submit loading spinners.
-v1.0.41 - 2026-12-23 - Polish - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v2.5.8.
-v1.0.40 - 2026-12-23 - Fix - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v2.5.8 for ongoing repeatable quests.
-v1.0.39 - 2026-12-23 - Reliability - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v2.5.8 for Assistant Duty error guard, version badge & JobSkills term sync.
-v1.0.38 - 2026-12-22 - Hotfix - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v2.5.8 to fix blank Assistant Attendance tab.
-v1.0.37 - 2026-12-22 - Performance - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v2.5.8 for instant Assistant Attendance loading.
-v1.0.36 - 2026-12-22 - Polish - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v2.5.8 for cleaner certificate layout.
-v1.0.35 - 2026-12-22 - Visual Overhaul - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v2.5.8 for luxury wavy-gold certificates & faceted SVG badges.
-v1.0.34 - 2026-12-22 - Feature - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v2.5.8 for certificate badges, License display & themed certificates.
-v1.0.33 - 2026-12-22 - Fix - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v2.5.8 for active-season-only Quest Checklist resolution.
-v1.0.32 - 2026-12-22 - Update - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v2.5.8 for consecutive absence punishment.
-v1.0.31 - 2026-12-22 - Update - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v2.5.8 for weekend/holiday attendance blocking.
-v1.0.30 - 2026-12-22 - Feature - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v2.5.8 for Live Gate Check-In, Weak-Spot Coach & Missing Quests Checklist.
-v1.0.29 - 2026-12-22 - Feature - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v2.5.8 for integrated Assistant Duty & Attendance system.
-v1.0.28 - 2026-12-22 - Enhancement - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v2.5.8 for Pet Duel Incoming Invite Combat Scout pill.
+v1.0.43 - 2026-12-24 - Feature - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v2.6.0 for Personal Gate Target, priority-sorted checklist & Peer-Tutorial nudge.
+v1.0.42 - 2026-12-23 - UX Polish - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v2.6.0 for submit loading spinners.
+v1.0.41 - 2026-12-23 - Polish - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v2.6.0.
+v1.0.40 - 2026-12-23 - Fix - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v2.6.0 for ongoing repeatable quests.
+v1.0.39 - 2026-12-23 - Reliability - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v2.6.0 for Assistant Duty error guard, version badge & JobSkills term sync.
+v1.0.38 - 2026-12-22 - Hotfix - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v2.6.0 to fix blank Assistant Attendance tab.
+v1.0.37 - 2026-12-22 - Performance - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v2.6.0 for instant Assistant Attendance loading.
+v1.0.36 - 2026-12-22 - Polish - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v2.6.0 for cleaner certificate layout.
+v1.0.35 - 2026-12-22 - Visual Overhaul - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v2.6.0 for luxury wavy-gold certificates & faceted SVG badges.
+v1.0.34 - 2026-12-22 - Feature - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v2.6.0 for certificate badges, License display & themed certificates.
+v1.0.33 - 2026-12-22 - Fix - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v2.6.0 for active-season-only Quest Checklist resolution.
+v1.0.32 - 2026-12-22 - Update - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v2.6.0 for consecutive absence punishment.
+v1.0.31 - 2026-12-22 - Update - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v2.6.0 for weekend/holiday attendance blocking.
+v1.0.30 - 2026-12-22 - Feature - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v2.6.0 for Live Gate Check-In, Weak-Spot Coach & Missing Quests Checklist.
+v1.0.29 - 2026-12-22 - Feature - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v2.6.0 for integrated Assistant Duty & Attendance system.
+v1.0.28 - 2026-12-22 - Enhancement - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v2.6.0 for Pet Duel Incoming Invite Combat Scout pill.
 v1.0.27 - 2026-12-22 - Update - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v2.3.4 for icon-only guide buttons, Academic Grade wording, and copy cleanup.
 v1.0.26 - 2026-12-22 - Fix - Fresh Online Navigation & Cache Bump: Updated CACHE_NAME to hunter-terminal-shell-v2.3.3 and fetched online navigation requests with cache:'no-store' so browsers/PWAs never get stuck on older cached HTML shells.
 v1.0.25 - 2026-12-22 - Fix - Cache Version Bump: Updated CACHE_NAME to hunter-terminal-shell-v2.3.2 so the Job Skills header and 📖 Guide button are always visible on Hunter profiles (even when logged out/scanning QR).
@@ -45,7 +46,7 @@ v1.0.1 - 2026-12-15 12:56:00 - Fix - Cache Version Bump: Updated CACHE_NAME to h
 v1.0.0 - 2026-12-15 10:55:00 - New Feature - Initial Hunter Terminal PWA Service Worker: Added resilient shell caching and network-first navigation while bypassing Google Apps Script and proxy API requests.
 */
 
-const CACHE_NAME = 'hunter-terminal-shell-v2.5.8';
+const CACHE_NAME = 'hunter-terminal-shell-v2.6.0';
 const PRECACHE_URLS = [
     './',
     './manifest.json',
