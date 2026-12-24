@@ -1,5 +1,6 @@
 <!--
 CHANGELOG:
+v2.6.1 - 2026-12-24 - Security & Control - Per-Quest Assistant Grading Lock: Assistant Duty Quests tab now shows only activities explicitly unlocked by the teacher (AssistantOpen === true), with a clear message when all quests are locked.
 v2.6.0 - 2026-12-24 - New Feature - Academic Recovery Support (Owner-Only): Upgraded Weak-Spot Coach with a positive Personal Gate Target bar (75%/85%/90%), weight-sorted Season Quest Checklist (missing PT 50% -> EX 30% -> WW 20% -> Ongoing -> Done), and a private Peer-to-Peer Tutorial nudge for learners under 75% (raw_score 100% pure).
 v2.5.8 - 2026-12-23 - UX Polish - Submit Loading Feedback: Added spinning SVG loader, disabled lock, and status text on both Attendance Submit and Quest Commit Scores buttons inside Assistant Duty.
 v2.5.7 - 2026-12-23 - UI Polish - Fixed literal section template string in empty Attendance message and disabled Submit button when roster is empty.
@@ -2992,7 +2993,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         <div class="w-full max-w-3xl h-[94dvh] sm:h-[88dvh] bg-slate-950 border border-cyan-500/40 rounded-2xl shadow-[0_0_60px_rgba(6,182,212,0.2)] flex flex-col overflow-hidden">
                             <div class="px-4 py-3 border-b border-slate-800 bg-slate-900/80 flex items-center justify-between gap-2 shrink-0">
                                 <div class="min-w-0">
-                                    <div class="text-[9px] text-cyan-400 font-mono uppercase tracking-[0.25em]">Assistant Duty · Season ${this.esc(term)} <span class="opacity-50">· v2.5.8</span></div>
+                                    <div class="text-[9px] text-cyan-400 font-mono uppercase tracking-[0.25em]">Assistant Duty · Season ${this.esc(term)} <span class="opacity-50">· v2.6.1</span></div>
                                     <div class="text-sm sm:text-base font-black text-white cinzel truncate">${this.esc(this.curSection)}</div>
                                 </div>
                                 <div class="flex items-center gap-2 shrink-0">
@@ -3242,7 +3243,7 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
                         const settings = (App.state.systemData && App.state.systemData.settings) || {};
                         const evalOn = String(settings.assistant_quest_eval || 'false').toLowerCase() === 'true';
                         const allQ = (App.state.systemData && App.state.systemData.quests) || [];
-                        const activeQ = allQ.filter(q => String(q.Term || '1').trim() === term || q.Repeatable === true || String(q.Repeatable || '').toLowerCase() === 'true').slice().reverse();
+                        const activeQ = allQ.filter(q => (String(q.Term || '1').trim() === term || q.Repeatable === true || String(q.Repeatable || '').toLowerCase() === 'true') && (q.AssistantOpen === true || String(q.AssistantOpen || '').toLowerCase() === 'true')).slice().reverse();
                         const roster = this.getSectionHunters(this.curSection);
 
                         if (this.activeQuestId) {
@@ -3290,10 +3291,10 @@ v1.8.7 - 2026-12-15 12:25:00 - New Feature - Animated Decorative Shadow Stickers
 
                         body.innerHTML = `
                             <div class="flex items-center justify-between gap-2 px-1">
-                                <div class="text-[10px] font-mono text-slate-400">Showing <b class="text-cyan-300">Season ${this.esc(term)}</b> quests only (${activeQ.length})</div>
+                                <div class="text-[10px] font-mono text-slate-400">Unlocked <b class="text-cyan-300">Season ${this.esc(term)}</b> quests (${activeQ.length})</div>
                                 <span class="px-2 py-0.5 rounded border text-[9px] font-mono ${evalOn ? 'bg-emerald-950/50 border-emerald-500/40 text-emerald-300' : 'bg-slate-800 border-slate-700 text-slate-400'}">${evalOn ? 'Grading ON' : 'View Only'}</span>
                             </div>
-                            ${activeQ.length === 0 ? `<div class="py-10 text-center text-xs text-slate-500 font-mono">No quests posted for Season ${this.esc(term)} yet.</div>` : `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">${activeQ.map(q => {
+                            ${activeQ.length === 0 ? `<div class="py-10 text-center text-xs text-slate-500 font-mono">No quests are currently unlocked for assistant grading.<br><span class="text-[10px] text-slate-600">Ask your teacher to tap Unlock on an activity in Quests.</span></div>` : `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">${activeQ.map(q => {
                                 const graded = roster.filter(h => (h.completed_quests || []).some(cq => String(cq.quest_id) === String(q.ID))).length;
                                 return `<button type="button" onclick="App.Assistant.activeQuestId='${this.esc(q.ID)}';App.Assistant.renderQuestsTab()" class="text-left p-3 rounded-xl bg-slate-900/70 hover:bg-slate-800/80 border border-slate-800 hover:border-cyan-500/40 transition cursor-pointer">
                                     <div class="flex items-center justify-between gap-2 mb-1">
